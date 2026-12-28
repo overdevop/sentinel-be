@@ -5,7 +5,7 @@
 API backend de SENTINEL, una plataforma independiente para monitorear repositorios, pull requests, code reviews, pipelines, despliegues y actividad de ingeniería.
 
 > [!NOTE]
-> **Estado: preparación.** Este repositorio contiene solo la documentación y la configuración inicial. Todavía no hay código funcional ni versiones publicadas.
+> **Estado: desarrollo inicial.** Existe la base del proyecto, pero todavía no hay funciones disponibles ni versiones publicadas.
 
 ## Alcance previsto
 
@@ -19,17 +19,38 @@ El backend será responsable de:
 
 El alcance puede cambiar durante el diseño.
 
-## Stack previsto
+## Stack
 
 | Componente | Tecnología |
 |---|---|
-| Framework | Laravel |
-| Lenguaje | PHP |
-| Base de datos | MariaDB |
-| Caché y colas | Redis |
-| Contenedores | Docker |
+| Lenguaje | PHP 8.5 |
+| Framework | Laravel 13 |
+| Base de datos | MariaDB 12.3 |
+| Caché, sesiones y colas | Redis 8 |
 
-Las versiones se definirán al iniciar el desarrollo.
+Las versiones exactas y sus motivos están en el [ADR 0001](docs/adr/0001-stack-backend.md). El entorno con Docker, MariaDB y Redis todavía no está disponible.
+
+## Desarrollo
+
+Necesitas PHP 8.5 y Composer 2.
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+composer check
+```
+
+| Comando | Qué hace |
+|---|---|
+| `composer check` | Ejecuta estilo, análisis y pruebas |
+| `composer lint` / `composer lint:fix` | Comprueba o corrige el estilo |
+| `composer analyse` | Ejecuta el análisis estático |
+| `composer test` | Ejecuta las pruebas |
+
+Las pruebas actuales usan SQLite en memoria. No sustituyen la validación con MariaDB.
+
+El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
 
 ## Repositorios
 
