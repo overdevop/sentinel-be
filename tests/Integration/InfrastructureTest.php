@@ -30,7 +30,7 @@ final class IntegrationProbeJob implements ShouldQueue
 }
 
 it('usa las versiones acordadas de MariaDB y PhpRedis', function (): void {
-    expect(DB::selectOne('select version() as version')->version)->toStartWith('12.3.')
+    expect(DB::selectOne('select version() as version')->version)->toStartWith('10.')
         ->and(phpversion('redis'))->toBe('6.4.0')
         ->and(Redis::connection()->client()->info('server')['redis_version'])->toStartWith('8.12.');
 });

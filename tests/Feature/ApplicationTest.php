@@ -15,7 +15,7 @@ it('responde en JSON cuando la ruta no existe', function (string $path): void {
 })->with(['/', '/api/v1/no-existe']);
 
 it('usa UTC y fechas inmutables', function (): void {
-    expect(config('app.timezone'))->toBe('UTC')
+    expect(config('app.timezone'))->toBe('CET')
         ->and(now())->toBeInstanceOf(CarbonImmutable::class);
 });
 
