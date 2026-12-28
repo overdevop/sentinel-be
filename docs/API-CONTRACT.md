@@ -37,6 +37,66 @@ aplica antes de contar, agregar o paginar, también en overview, metrics, búsqu
 Conceder permisos de logs o diffs al propio usuario => 403. Las rutas para gestionar asignaciones y
 concesiones se definirán en el contrato de S1.
 
+## Sprint 0: sesión, usuarios, organizaciones y membresías
+
+Contrato completo en [openapi.yaml](openapi.yaml). Respuestas y solicitudes de ejemplo en [fixtures](fixtures/README.md).
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| GET | /sanctum/csrf-cookie | público |
+| POST | /auth/login | público |
+| POST | /auth/activate | público, con token de un solo uso |
+| POST | /auth/logout | usuario autenticado |
+| GET | /api/v1/health | público |
+| GET | /api/v1/me | usuario autenticado |
+| GET | /api/v1/memberships | member:read |
+| GET | /api/v1/memberships/{membershipId} | member:read |
+| PATCH | /api/v1/memberships/{membershipId} | member:manage |
+| GET | /api/v1/platform/users | administrador de plataforma |
+| POST | /api/v1/platform/users | administrador de plataforma |
+| GET | /api/v1/platform/users/{userId} | administrador de plataforma |
+| PATCH | /api/v1/platform/users/{userId} | administrador de plataforma |
+| POST | /api/v1/platform/users/{userId}/activation-link | administrador de plataforma |
+| GET | /api/v1/platform/organizations | administrador de plataforma |
+| POST | /api/v1/platform/organizations | administrador de plataforma |
+| GET | /api/v1/platform/organizations/{organizationId} | administrador de plataforma |
+| PATCH | /api/v1/platform/organizations/{organizationId} | administrador de plataforma |
+| GET | /api/v1/platform/organizations/{organizationId}/memberships | administrador de plataforma |
+| POST | /api/v1/platform/organizations/{organizationId}/memberships | administrador de plataforma |
+| PATCH | /api/v1/platform/organizations/{organizationId}/memberships/{membershipId} | administrador de plataforma |
+
+- **Sesión:** `login` responde 204 y el frontend consulta después `/me`. Toda escritura envía `X-XSRF-TOKEN`.
+- **Activación:** quien recibe el enlace define su contraseña en `/auth/activate`. No inicia sesión de forma automática.
+- **Permisos:** `/me` devuelve los que concede el rol en cada organización. Los sensibles se conceden por proyecto y se incorporan en S1.
+- **`/me`** solo incluye membresías activas de organizaciones activas. Con una lista vacía, el frontend muestra que no hay organizaciones disponibles.
+- **`meta.freshness`** solo se incluye en datos sincronizados desde un proveedor. Los usuarios, organizaciones y membresías no la llevan.
+- **Estados y roles** no se cambian con rutas propias: se usa `PATCH`, y cada cambio queda auditado.
+
+### Códigos de error
+
+`error.code` es estable y `error.message` puede cambiar. En 422, `details.fields` indica los mensajes de cada campo.
+
+| HTTP | Código | Mensaje |
+|---|---|---|
+| 401 | `UNAUTHENTICATED` | Inicia sesión para continuar. |
+| 403 | `FORBIDDEN` | No tienes permiso para realizar esta acción. |
+| 403 | `ORGANIZATION_ACCESS_DENIED` | No tienes acceso a esta organización. |
+| 403 | `SENSITIVE_PERMISSION_REQUIRED` | Necesitas un permiso adicional en este proyecto. |
+| 403 | `SELF_ROLE_CHANGE` | No puedes cambiar tu propio rol. |
+| 404 | `NOT_FOUND` | El recurso no existe o no está disponible. |
+| 409 | `LAST_PLATFORM_ADMIN` | Debe quedar al menos un administrador de plataforma activo. |
+| 409 | `LAST_ORGANIZATION_ADMIN` | La organización debe conservar al menos un administrador activo. |
+| 409 | `MEMBERSHIP_EXISTS` | La persona ya pertenece a la organización. |
+| 409 | `USER_ALREADY_ACTIVATED` | La cuenta ya fue activada. |
+| 409 | `USER_INACTIVE` | La cuenta está desactivada. |
+| 419 | `CSRF_TOKEN_MISMATCH` | La sesión del formulario venció. Inténtalo de nuevo. |
+| 422 | `VALIDATION_FAILED` | Revisa los datos enviados. |
+| 422 | `INVALID_CREDENTIALS` | El correo o la contraseña no son correctos. |
+| 422 | `ACTIVATION_TOKEN_INVALID` | El enlace no es válido o venció. |
+| 429 | `RATE_LIMITED` | Demasiados intentos. Espera antes de volver a intentarlo. |
+| 500 | `INTERNAL_ERROR` | Ocurrió un error inesperado. |
+| 503 | `SERVICE_UNAVAILABLE` | El servicio no está disponible por el momento. |
+
 ## Rutas
 | Método | Ruta relativa a /api/v1 | Permiso / filtro |
 |---|---|---|
@@ -78,7 +138,7 @@ concesiones se definirán en el contrato de S1.
 | POST | /webhooks/bitbucket/{integrationId} | signature only, no user session; 202 |
 
 Session endpoints /auth/login, /auth/logout and /sanctum/csrf-cookie live outside API v1
-(see session ADR); their typed contract must be agreed before UI work. Config CRUD for projects, bindings, service accounts,
+(see session ADR and the Sprint 0 section). Config CRUD for projects, bindings, service accounts,
 alert rules and allowed health targets to define and version in corresponding sprint.
 All POST/PATCH above are internal configuration/read-trigger only, no provider mutations.
 Avoid separate hardcoded /failed or /overdue routes: filter collections
