@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\DisposableDatabase;
 use Tests\Support\TestDatabaseGuard;
 
+// Estas pruebas describen el modo predeterminado, con SQLite. test:integration las omite.
+pest()->group('sqlite');
+
 const STOPPED = 'Pruebas detenidas para proteger tus datos';
 
 dataset('ejecutores', ['Pest' => 'vendor/bin/pest', 'PHPUnit' => 'vendor/bin/phpunit']);
@@ -66,7 +69,7 @@ it('rechaza una configuración no autorizada', function (array $changes, string 
     ]);
     $config->set($changes);
 
-    expect(fn () => TestDatabaseGuard::enforce($config))->toThrow(RuntimeException::class, $reason);
+    expect(fn () => TestDatabaseGuard::enforce($config, mariaDb: false))->toThrow(RuntimeException::class, $reason);
 })->with([
     'otro entorno' => [['app.env' => 'local'], 'el entorno no es "testing"'],
     'otro motor' => [['database.default' => 'mariadb'], 'no usa SQLite'],
@@ -82,3 +85,33 @@ it('elimina las conexiones que no son de prueba', function (): void {
         ->and(DB::connection()->getDatabaseName())->toBe(':memory:')
         ->and(fn () => DB::connection('mariadb'))->toThrow(InvalidArgumentException::class);
 });
+
+it('en integración solo permite la base de pruebas local', function (array $changes, ?string $reason): void {
+    $config = new Repository([
+        'app' => ['env' => 'testing'],
+        'database' => [
+            'default' => 'mariadb',
+            'connections' => ['mariadb' => [
+                'driver' => 'mariadb',
+                'host' => '127.0.0.1',
+                'database' => 'sentinel_testing',
+                'username' => 'sentinel_testing',
+                'unix_socket' => '',
+            ]],
+        ],
+    ]);
+    $config->set($changes);
+    $enforce = fn () => TestDatabaseGuard::enforce($config, mariaDb: true);
+
+    $reason === null
+        ? expect($enforce)->not->toThrow(RuntimeException::class)
+        : expect($enforce)->toThrow(RuntimeException::class, $reason);
+})->with([
+    'base de pruebas' => [[], null],
+    'base de desarrollo' => [['database.connections.mariadb.database' => 'sentinel'], 'no usa la base de pruebas'],
+    'otro usuario' => [['database.connections.mariadb.username' => 'root'], 'no usa la base de pruebas'],
+    'otro servidor' => [['database.connections.mariadb.host' => 'db.example.com'], 'no es local'],
+    'socket' => [['database.connections.mariadb.unix_socket' => '/tmp/otro.sock'], 'destino alternativo'],
+    'otro motor' => [['database.connections.mariadb.driver' => 'sqlite'], 'no usa MariaDB'],
+    'otro entorno' => [['app.env' => 'production'], 'el entorno no es "testing"'],
+]);

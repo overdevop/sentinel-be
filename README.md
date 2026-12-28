@@ -46,11 +46,16 @@ composer check
 | `composer check` | Ejecuta estilo, análisis y pruebas |
 | `composer lint` / `composer lint:fix` | Comprueba o corrige el estilo |
 | `composer analyse` | Ejecuta el análisis estático |
-| `composer test` | Ejecuta las pruebas |
+| `composer test` | Ejecuta las pruebas con SQLite en memoria |
+| `composer test:integration` | Ejecuta las pruebas con MariaDB y Redis |
 
-Las pruebas no leen tu archivo `.env` ni las variables de tu terminal y, por ahora, usan SQLite en memoria. No sustituyen la validación con MariaDB.
+Las pruebas no leen tu archivo `.env` ni las variables de tu terminal, y se detienen si la base de datos no es de prueba. Las de integración solo aceptan una base local llamada `sentinel_testing`, con ese mismo usuario y contraseña, y la vacían en cada ejecución.
 
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
+
+## Integración continua
+
+Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es el check que debe ser obligatorio en la protección de `main`. No se llama a proveedores externos.
 
 ## Repositorios
 

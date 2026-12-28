@@ -37,6 +37,26 @@ $testing = [
     'SESSION_DRIVER' => 'array',
 ];
 
+/*
+ * Las pruebas de integración usan servicios locales con una base, un usuario y una contraseña que solo
+ * existen para probar. Son valores fijos: no se pueden cambiar desde el entorno.
+ */
+if (TestDatabaseGuard::usesMariaDb()) {
+    $testing = [
+        ...$testing,
+        'CACHE_STORE' => 'redis',
+        'DB_CONNECTION' => 'mariadb',
+        'DB_HOST' => '127.0.0.1',
+        'DB_DATABASE' => TestDatabaseGuard::MARIADB_NAME,
+        'DB_USERNAME' => TestDatabaseGuard::MARIADB_NAME,
+        'DB_PASSWORD' => TestDatabaseGuard::MARIADB_NAME,
+        'QUEUE_CONNECTION' => 'redis',
+        'REDIS_HOST' => '127.0.0.1',
+        'REDIS_PREFIX' => 'sentinel-testing-'.bin2hex(random_bytes(4)).'-',
+        'SESSION_DRIVER' => 'redis',
+    ];
+}
+
 foreach ($testing as $name => $value) {
     putenv("{$name}={$value}");
     $_ENV[$name] = $_SERVER[$name] = $value;
