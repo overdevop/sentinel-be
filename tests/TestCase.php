@@ -7,6 +7,7 @@ namespace Tests;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Support\TestDatabaseGuard;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -17,6 +18,7 @@ abstract class TestCase extends BaseTestCase
         $app = require dirname(__DIR__).'/bootstrap/app.php';
 
         $app->loadEnvironmentFrom('.env.testing');
+        TestDatabaseGuard::protect($app);
         $app->make(Kernel::class)->bootstrap();
 
         return $app;
