@@ -156,7 +156,8 @@ Official documentation (references to verify against implementation):
   permissions, expiry and rotation. No frontend persistence of provider credentials.
 - Project isolation: data access requires organization membership, role permission and an explicit
   project assignment. Filter by authorized projects in the query, before counting or aggregating.
-  Log and diff access are separate audited permissions granted per project, never implied by a role.
+  Log and diff access are separate audited permissions granted per project, never implied by a role,
+  by integration management or by self-assignment, and never self-granted through the app or API.
 - Deny by default and enforce policies on every resource, including cross-project search,
   feed, aggregates, logs/diffs and sync runs. Test IDOR, mixed org filters and pagination.
 - Health checks: admin-approved URL/host/port; HTTPS preferred, explicit allowlist including

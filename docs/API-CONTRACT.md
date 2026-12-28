@@ -34,7 +34,8 @@ Aislamiento por proyecto: toda ruta con datos de un proyecto exige asignación e
 un proyecto no asignado => 404; proyecto asignado sin permiso de logs o diffs => 403; listado sin
 proyectos asignados => 200 vacío. projectId solo reduce el resultado, nunca lo amplía. El filtro se
 aplica antes de contar, agregar o paginar, también en overview, metrics, búsquedas y exportaciones.
-Las rutas para gestionar asignaciones se definirán en el contrato de S1.
+Conceder permisos de logs o diffs al propio usuario => 403. Las rutas para gestionar asignaciones y
+concesiones se definirán en el contrato de S1.
 
 ## Rutas
 | Método | Ruta relativa a /api/v1 | Permiso / filtro |

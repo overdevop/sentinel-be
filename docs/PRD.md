@@ -37,7 +37,9 @@ no afecta a las demás. Solo un administrador de plataforma puede desactivar glo
 
 Pertenecer a una organización no da acceso a sus proyectos: cada membresía se asigna de forma
 explícita a los que puede ver. Leer logs (`pipeline:logs:read`) y diffs (`pr:diff:read`) requiere
-permisos independientes, concedidos por proyecto y auditados. Ningún rol los incluye.
+permisos independientes, concedidos por proyecto y auditados. Ningún rol los incluye y nadie puede
+concedérselos a sí mismo desde la aplicación. Un administrador de organización puede asignarse a un
+proyecto, pero eso no le da acceso a logs ni diffs.
 
 ## 4. Alcance del MVP
 **Incluido:** Bitbucket Cloud, autenticación de SENTINEL, roles, selección y sincronización
@@ -99,7 +101,7 @@ evidencia, datos de origen y freshness, sin secretos ni posibilidad de mutar Bit
 | ALR-01 | Alertas internas | Fallas deploy/pipeline, PR sin revisor/antiguo, cambios solicitados pendientes; dedupe y resolución |
 | HC-01 | Disponibilidad | HTTP check autorizado con timeout; healthy/unhealthy/unknown, independiente de despliegue |
 | API-01 | Cortex | API v1 con token scoped, paginación, datos de origen y freshness; no expone secretos |
-| AUD-01 | Auditoría | Cambios de conexión, mapeo, permisos, sync manual y acceso a contenido sensible trazables |
+| AUD-01 | Auditoría | Cambios de conexión, mapeo, permisos, asignaciones (incluida la autoasignación), sync manual y acceso a contenido sensible trazables, sin guardar ese contenido |
 | UI-01 | UX | Tablero responsive, filtros, links, skeleton/error/empty/stale/partial; no colores como único indicador |
 
 ### Semántica PR
