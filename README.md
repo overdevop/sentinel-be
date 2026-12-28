@@ -48,7 +48,7 @@ composer check
 | `composer analyse` | Ejecuta el análisis estático |
 | `composer test` | Ejecuta las pruebas |
 
-Las pruebas no leen tu archivo `.env` y, por ahora, usan SQLite en memoria. No sustituyen la validación con MariaDB.
+Las pruebas no leen tu archivo `.env` ni las variables de tu terminal y, por ahora, usan SQLite en memoria. No sustituyen la validación con MariaDB.
 
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
 
