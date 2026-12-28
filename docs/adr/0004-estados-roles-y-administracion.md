@@ -18,11 +18,13 @@ Un usuario puede pertenecer a varias organizaciones. Si un administrador de una 
 | Organización | Acceso de todos sus miembros a esa organización | Solo un administrador de plataforma |
 | Membresía | Acceso de un usuario a una organización | Administrador de esa organización o de plataforma |
 
-El acceso a un recurso exige **todas** estas condiciones:
+El acceso a un recurso de la organización exige **todas** estas condiciones:
 
 ```text
 usuario activo Y organización activa Y membresía activa Y permiso del rol
 ```
+
+Los datos que pertenecen a un proyecto exigen además acceso a ese proyecto, según el [ADR 0005](0005-autorizacion-por-proyecto.md).
 
 - Desactivar una membresía no modifica al usuario ni sus otras membresías.
 - Desactivar un usuario conserva sus membresías, que vuelven a aplicarse si se reactiva.
@@ -36,13 +38,29 @@ Cada membresía tiene un solo rol. Los roles son fijos y sus permisos se definen
 | Permiso | Administrador | Líder técnico | Desarrollador | Observador |
 |---|:-:|:-:|:-:|:-:|
 | Lectura: `catalog`, `pr`, `pipeline`, `deployment`, `activity`, `health`, `alert`, `metrics` | Sí | Sí | Sí | Sí |
-| `sensitive:read` (logs y diffs) | Sí | Sí | No | No |
 | `alert:manage` | Sí | Sí | No | No |
-| `integration:manage`, `sync:manage` | Sí | No | No | No |
+| `integration:manage`, `sync:manage`, `project:manage` | Sí | No | No | No |
 | `member:read`, `member:manage` | Sí | No | No | No |
 | `audit:read` | Sí | No | No | No |
 
-Lo que no está permitido de forma explícita se deniega. La tabla es una propuesta: el PRD no define los permisos de cada rol con este detalle.
+Los permisos de lectura se aplican solo a los proyectos asignados. Lo que no está permitido de forma explícita se deniega.
+
+### Permisos sensibles
+
+Los logs y los diffs pueden contener secretos o código fuente. **Ningún rol los incluye.** Son dos permisos independientes que se asignan a una membresía para un proyecto concreto:
+
+| Permiso | Permite |
+|---|---|
+| `pipeline:logs:read` | Leer logs de los pipelines del proyecto |
+| `pr:diff:read` | Leer diffs de los pull requests del proyecto |
+
+- Tener uno no implica tener el otro, y ambos requieren el permiso de lectura del recurso.
+- Están pensados para administradores de organización, líderes técnicos y desarrolladores cuya responsabilidad lo requiera.
+- Los observadores y las cuentas de servicio de Cortex no los tienen por defecto.
+- Ser administrador de plataforma no los concede.
+- Cada asignación, retiro y lectura queda auditada, sin copiar el contenido.
+- El contenido se obtiene bajo demanda, con tamaño limitado, y no se almacena.
+- Los logs y el código fuente nunca se envían automáticamente a modelos de IA.
 
 ### Administrador de plataforma
 
@@ -55,7 +73,7 @@ Lo que no está permitido de forma explícita se deniega. La tabla es una propue
 
 - Solo el administrador de plataforma crea cuentas y añade un usuario a una organización.
 - El administrador de una organización gestiona el rol y el estado de las membresías que ya existen en ella.
-- Así, nadie puede averiguar qué correos están registrados en otras organizaciones. Las invitaciones con aceptación se evaluarán en S4.
+- Así, nadie puede averiguar qué correos están registrados en otras organizaciones. En S4 se incorporarán invitaciones con token de un solo uso, expiración y aceptación, sin revelar qué cuentas existen.
 
 ### Credencial inicial
 
@@ -72,17 +90,30 @@ Lo que no está permitido de forma explícita se deniega. La tabla es una propue
 - No hay credenciales predeterminadas en el código, las migraciones, los seeders de producción ni las imágenes.
 - La acción queda auditada, con la consola como actor.
 
+### Recuperación del administrador de plataforma
+
+Si nadie puede acceder como administrador de plataforma, la recuperación se hace desde la consola del servidor:
+
+1. Una persona con acceso autorizado al servidor ejecuta `php artisan sentinel:recover-platform-admin` e indica la cuenta.
+2. El comando solo acepta a un administrador de plataforma existente. No crea cuentas ni promueve a otras personas.
+3. Pide confirmación, reactiva la cuenta si es necesario y genera un enlace de activación de un solo uso, válido por 15 minutos.
+4. Se invalidan la contraseña anterior y las sesiones abiertas de esa cuenta.
+5. La acción queda auditada, con la consola como actor.
+
+No existe una vía de recuperación por la web. **El procedimiento debe estar documentado y probado antes de usar SENTINEL con información real.** Se recomienda mantener al menos dos administradores de plataforma.
+
 ### Protecciones
 
 - No se puede desactivar ni retirar al último administrador de plataforma activo.
 - Una organización activa conserva al menos un administrador activo. El administrador de plataforma puede asignar otro si esa persona es desactivada globalmente.
-- Nadie puede conceder un permiso que no tiene ni cambiar su propio rol.
+- Nadie puede conceder un rol superior al propio ni cambiar su propio rol. La asignación de proyectos y permisos sensibles sigue las reglas del [ADR 0005](0005-autorizacion-por-proyecto.md).
 - Estas reglas se comprueban dentro de una transacción con bloqueo, para evitar que dos cambios simultáneos las incumplan.
 
 ## Alternativas consideradas
 
 - **Un único estado por usuario:** una organización afectaría a las demás.
 - **"Superadministrador" con acceso a todo:** concentra demasiado riesgo en una cuenta.
+- **Un único permiso `sensitive:read`:** quien necesita ver un log no necesariamente debe leer código fuente.
 - **Roles editables desde la interfaz:** más flexibles, pero difíciles de auditar y probar en esta etapa.
 - **Contraseña temporal elegida por el administrador:** otra persona la conocería.
 - **Administrador definido en variables de entorno:** la contraseña quedaría en la configuración.
@@ -91,7 +122,7 @@ Lo que no está permitido de forma explícita se deniega. La tabla es una propue
 
 - La cuenta y el acceso a una organización se pueden gestionar por separado, sin efectos cruzados.
 - Añadir personas a una organización depende del administrador de plataforma hasta S4.
-- Si se pierde el acceso del único administrador de plataforma, hará falta un procedimiento de recuperación por consola, que se documentará en 0B.
+- Quien controla la consola del servidor puede recuperar la cuenta de administración, por lo que ese acceso debe protegerse.
 - El modelo de datos necesita estado en usuarios, organizaciones y membresías, y un registro separado de administradores de plataforma.
 
 ## Referencias

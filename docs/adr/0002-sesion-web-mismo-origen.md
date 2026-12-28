@@ -1,6 +1,6 @@
 # 0002. Sesión web con cookie en un mismo origen
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-28
 - **Issue:** #9
 
@@ -80,7 +80,7 @@ Comprobado en un proyecto desechable con Laravel 13.49.0 y Sanctum 4.5.0:
 - `/sanctum/csrf-cookie` entrega `XSRF-TOKEN` legible y la cookie de sesión como `HttpOnly`.
 - Bcrypt acepta como iguales dos contraseñas que solo difieren después del byte 72.
 
-El flujo completo a través del proxy se validará en los issues de Docker y login.
+El flujo completo a través del proxy se validará en los issues de Docker (#11) y login (#16). Allí se probará también que desactivar un usuario, una organización o una membresía retira el acceso de una sesión ya abierta.
 
 ## Referencias
 

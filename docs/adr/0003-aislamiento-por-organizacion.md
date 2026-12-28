@@ -32,6 +32,14 @@ Un usuario puede pertenecer a varias organizaciones con roles distintos. Un erro
 - Los jobs reciben `organization_id` de forma explícita, establecen el contexto al empezar y lo limpian al terminar, también si fallan.
 - Las claves de caché y los bloqueos incluyen la organización.
 
+### Pruebas obligatorias
+
+Con una sesión ya abierta, la siguiente solicitud debe perder el acceso después de desactivar:
+
+- el usuario: responde 401 en todas las organizaciones;
+- la organización: responde 403 para todos sus miembros;
+- la membresía: responde 403 solo en esa organización, y las demás siguen funcionando.
+
 ### Respuestas
 
 | Caso | Código |
@@ -56,7 +64,7 @@ Si el usuario carece del permiso para ese tipo de recurso, el 403 se devuelve an
 - Cada solicitud añade una consulta de membresía. No se guardará en caché mientras no haya una medición que lo justifique.
 - Las claves compuestas hacen más extensas las migraciones.
 - Todo recurso nuevo debe incorporarse a la suite de aislamiento.
-- El acceso por proyecto está previsto para S4. **Hasta entonces, un permiso alcanza a todos los proyectos de la organización.**
+- Pertenecer a la organización no basta para leer sus datos: también se exige acceso al proyecto, según el [ADR 0005](0005-autorizacion-por-proyecto.md).
 
 ## Referencias
 
