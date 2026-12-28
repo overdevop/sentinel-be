@@ -66,7 +66,7 @@ Contrato completo en [openapi.yaml](openapi.yaml). Respuestas y solicitudes de e
 | PATCH | /api/v1/platform/organizations/{organizationId}/memberships/{membershipId} | administrador de plataforma |
 
 - **Sesión:** `login` responde 204 y el frontend consulta después `/me`. Toda escritura envía `X-XSRF-TOKEN`.
-- **Activación:** quien recibe el enlace define su contraseña en `/auth/activate`. No inicia sesión de forma automática.
+- **Activación:** quien recibe el enlace define su contraseña en `/auth/activate`. No inicia sesión de forma automática. También acepta los enlaces de recuperación del administrador de plataforma, que solo se emiten por consola.
 - **Permisos:** `/me` devuelve los que concede el rol en cada organización. Los sensibles se conceden por proyecto y se incorporan en S1.
 - **`/me`** solo incluye membresías activas de organizaciones activas. Con una lista vacía, el frontend muestra que no hay organizaciones disponibles.
 - **`meta.freshness`** solo se incluye en datos sincronizados desde un proveedor. Los usuarios, organizaciones y membresías no la llevan.
@@ -89,6 +89,7 @@ Contrato completo en [openapi.yaml](openapi.yaml). Respuestas y solicitudes de e
 | 409 | `MEMBERSHIP_EXISTS` | La persona ya pertenece a la organización. |
 | 409 | `USER_ALREADY_ACTIVATED` | La cuenta ya fue activada. |
 | 409 | `USER_INACTIVE` | La cuenta está desactivada. |
+| 409 | `USER_NOT_ACTIVATED` | La persona todavía no ha activado su cuenta. |
 | 419 | `CSRF_TOKEN_MISMATCH` | La sesión del formulario venció. Inténtalo de nuevo. |
 | 422 | `VALIDATION_FAILED` | Revisa los datos enviados. |
 | 422 | `INVALID_CREDENTIALS` | El correo o la contraseña no son correctos. |
