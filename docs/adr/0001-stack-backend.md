@@ -1,6 +1,6 @@
 # 0001. Stack y versiones del backend
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-28
 - **Issue:** #8
 
@@ -80,7 +80,9 @@ Se instaló el conjunto en un proyecto desechable, fuera del repositorio:
 | Larastan nivel 8 | Sin errores |
 | Rutas de Sanctum y Horizon registradas | Correcto |
 
-La ejecución se hizo con PHP 8.5.4 local. **No se comprobó** la conexión real con MariaDB y Redis, la construcción de las imágenes ni la extensión PhpRedis en PHP 8.5.14: se validarán en #11.
+La ejecución se hizo con PHP 8.5.4 local. **No se comprobó** la conexión real con MariaDB y Redis, la construcción de las imágenes ni la extensión PhpRedis en PHP 8.5.14.
+
+La aceptación cubre las ramas elegidas. Las versiones exactas de esos componentes quedan sujetas a su ejecución real en #11 y no se consideran validadas hasta entonces. Si alguna falla, se ajustará el parche y se registrará aquí el resultado.
 
 ## Referencias
 
