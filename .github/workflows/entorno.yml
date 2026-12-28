@@ -1,0 +1,41 @@
+name: Entorno
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - docker/**
+      - bin/setup
+      - .env.example
+      - composer.lock
+      - .github/workflows/entorno.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  entorno:
+    name: Entorno local
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Levantar desde cero
+        run: bin/setup
+
+      - name: Comprobar el entorno
+        run: bin/check-environment
+
+      - name: Registros
+        if: ${{ failure() }}
+        run: docker compose logs --no-color --tail 100
