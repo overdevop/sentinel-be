@@ -6,8 +6,9 @@ IDs opacos string, ausencia desconocida = null; no inventar ceros.
 Organización activa explícita en header X-Organization-Id (verificar membresía; token
 Cortex vinculado a org y jamás puede cambiarla). Usuario web cookie/CSRF, servicio bearer.
 Permisos: catalog:read, pr:read, pipeline:read, deployment:read, activity:read,
-health:read, alert:read, metrics:read, sensitive:read (además permiso del recurso),
-integration:manage, sync:manage; roles mapeados a permisos. Por defecto deny.
+health:read, alert:read, metrics:read, pipeline:logs:read y pr:diff:read (por proyecto, además del permiso del recurso),
+integration:manage, sync:manage, project:manage, member:read, member:manage, alert:manage,
+audit:read; roles mapeados a permisos. Por defecto deny.
 Colecciones: limit 1..100 defecto 25; cursor opaco estable, orden determinista con ID tie-break;
 filters allowlist; no interpolar órdenes. Respuesta:
 
@@ -29,6 +30,12 @@ no 200 vacío para error. Errores JSON {"error":{"code":"FORBIDDEN","message":"A
 409 conflicto,419 token CSRF ausente o vencido,422 validación,429 rate limit,503 no disponible; 202 sync encolada.
 Sin token, raw payload, instrucciones, credenciales o datos de terceros en error.
 
+Aislamiento por proyecto: toda ruta con datos de un proyecto exige asignación explícita. Recurso de
+un proyecto no asignado => 404; proyecto asignado sin permiso de logs o diffs => 403; listado sin
+proyectos asignados => 200 vacío. projectId solo reduce el resultado, nunca lo amplía. El filtro se
+aplica antes de contar, agregar o paginar, también en overview, metrics, búsquedas y exportaciones.
+Las rutas para gestionar asignaciones se definirán en el contrato de S1.
+
 ## Rutas
 | Método | Ruta relativa a /api/v1 | Permiso / filtro |
 |---|---|---|
@@ -47,11 +54,11 @@ Sin token, raw payload, instrucciones, credenciales o datos de terceros en error
 | GET | /pull-requests/{id}/timeline | pr:read |
 | GET | /pull-requests/{id}/commits | pr:read |
 | GET | /pull-requests/{id}/diffstat | pr:read |
-| GET | /pull-requests/{id}/diff | pr:read + sensitive:read; bounded plain text |
+| GET | /pull-requests/{id}/diff | pr:read + pr:diff:read en el proyecto; bounded plain text; audited |
 | GET | /pipelines | pipeline:read; projectId,repositoryId,state,ref,from,to |
 | GET | /pipelines/{id} | pipeline:read |
 | GET | /pipelines/{id}/steps | pipeline:read |
-| GET | /pipelines/{id}/steps/{stepId}/log | pipeline:read + sensitive:read; bounded text |
+| GET | /pipelines/{id}/steps/{stepId}/log | pipeline:read + pipeline:logs:read en el proyecto; bounded text; audited |
 | GET | /environments | deployment:read; projectId |
 | GET | /deployments | deployment:read; projectId,repositoryId,environmentId,state,from,to |
 | GET | /deployments/{id} | deployment:read |

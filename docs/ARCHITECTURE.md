@@ -50,6 +50,8 @@ compuestas tenant/id cuando proceda. No persistir tokens en payloads ni logs.
 | workspaces | org, integration, external_id, slug, name; unique(integration,external_id) |
 | projects | org, key, label, external_project_ref nullable |
 | repositories | org, workspace, external_uuid, slug, full_name, default_branch, url, archived/access_state; unique(workspace,external_uuid) |
+| project_memberships | org, project_id, membership_id; unique(project,membership) |
+| project_membership_permissions | project_membership_id, permission (`pipeline:logs:read` o `pr:diff:read`); unique(project_membership,permission) |
 | project_repositories | org, project_id, repository_id, service_label; unique(project,repo) |
 | refs | org, repo, kind branch/tag, name, head_hash, observed_at; unique(repo,kind,name) |
 | commits | org, repo, hash, author_ref, authored_at, message_excerpt, url; unique(repo,hash) |
@@ -152,6 +154,9 @@ Official documentation (references to verify against implementation):
   secure HttpOnly session cookie, CSRF protection, no CORS (same origin, also in dev). Cortex:
   separate revocable, hashed service account bearer tokens, scoped to org/project and
   permissions, expiry and rotation. No frontend persistence of provider credentials.
+- Project isolation: data access requires organization membership, role permission and an explicit
+  project assignment. Filter by authorized projects in the query, before counting or aggregating.
+  Log and diff access are separate audited permissions granted per project, never implied by a role.
 - Deny by default and enforce policies on every resource, including cross-project search,
   feed, aggregates, logs/diffs and sync runs. Test IDOR, mixed org filters and pagination.
 - Health checks: admin-approved URL/host/port; HTTPS preferred, explicit allowlist including

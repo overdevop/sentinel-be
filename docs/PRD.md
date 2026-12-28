@@ -25,15 +25,19 @@ el flujo de desarrollo ni ejecutar operaciones sobre el proveedor.
 |---|---|
 | Administrador de plataforma | Usuarios y organizaciones, incluida su activación global. No accede a los datos de una organización sin una membresía |
 | Administrador | En su organización: membresías, roles, conexiones, mapeos, sincronización y auditoría |
-| Líder técnico | Vistas y métricas de proyectos autorizados; configurar alertas internas si tiene permiso |
-| Desarrollador | Lectura de proyectos autorizados y PR asignados/propios |
-| Observador | Lectura de dashboards autorizados, sin logs/diffs sensibles por defecto |
+| Líder técnico | Vistas y métricas de los proyectos asignados; configurar alertas internas si tiene permiso |
+| Desarrollador | Lectura de los proyectos asignados |
+| Observador | Lectura de los proyectos asignados, sin logs ni diffs por defecto |
 | Servicio Cortex | Cuenta de servicio separada, scopes de lectura, acceso explícito por organización/proyecto |
 Todos los permisos se aplican en backend, por recurso y organización; UI no es seguridad.
 
 Un usuario puede pertenecer a varias organizaciones, con un rol en cada una. El estado global del
 usuario, el de la organización y el de la membresía son independientes: desactivar una membresía
 no afecta a las demás. Solo un administrador de plataforma puede desactivar globalmente a un usuario.
+
+Pertenecer a una organización no da acceso a sus proyectos: cada membresía se asigna de forma
+explícita a los que puede ver. Leer logs (`pipeline:logs:read`) y diffs (`pr:diff:read`) requiere
+permisos independientes, concedidos por proyecto y auditados. Ningún rol los incluye.
 
 ## 4. Alcance del MVP
 **Incluido:** Bitbucket Cloud, autenticación de SENTINEL, roles, selección y sincronización
@@ -62,7 +66,7 @@ Líder consulta TODOS los PR abiertos de repos monitorizados y permitidos, por d
 ordenados por necesidad de atención y antigüedad. Filtra por proyecto, repo, autor,
 revisor, estado, rama de destino, días abiertos, checks y búsqueda. Abre PR para revisar
 descripción, participantes, aprobaciones, cambios solicitados, actividad, commits,
-diffstat, comentarios/hilos y enlace a Bitbucket. Ver diff o logs requiere permiso.
+diffstat, comentarios/hilos y enlace a Bitbucket. Ver diffs o logs requiere un permiso específico para cada uno.
 Puede acceder a historial de PR cerrados y fusionados por filtro.
 ### F4. Repositorio
 Timeline de commits, ramas y tags, PR, pipelines y eventos. Estado de última actividad,
@@ -75,6 +79,7 @@ evidencia, datos de origen y freshness, sin secretos ni posibilidad de mutar Bit
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
 | AUTH-01 | Sesión y autorización | Usuario A no puede enumerar datos de org B; 401/403/404 según contrato; logout invalida sesión |
+| AUTH-02 | Aislamiento por proyecto | Sin asignación no hay acceso; un usuario no obtiene datos de otro proyecto de su organización por ID, listados, agregados, búsquedas ni exportaciones; disponible antes de importar datos reales |
 | INT-01 | Conexión Bitbucket | Prueba y rotación de token; capacidades diferenciadas; credencial jamás visible tras guardado |
 | REP-01 | Inventario | Importa repos paginados mediante UUID; rename no duplica; acceso perdido no borra historia |
 | REP-02 | Agrupación | Admin agrupa FE/BE por proyecto interno y configura ambiente; conserva referencia al proyecto Bitbucket |
