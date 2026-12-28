@@ -1,6 +1,6 @@
 # 0003. Organización activa y aislamiento de datos
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-28
 - **Issue:** #9
 

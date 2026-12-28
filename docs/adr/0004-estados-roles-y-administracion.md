@@ -1,6 +1,6 @@
 # 0004. Estados, roles y administración de plataforma
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-28
 - **Issue:** #9
 
@@ -57,7 +57,8 @@ Los logs y los diffs pueden contener secretos o código fuente. **Ningún rol lo
 - Tener uno no implica tener el otro, y ambos requieren el permiso de lectura del recurso.
 - Están pensados para administradores de organización, líderes técnicos y desarrolladores cuya responsabilidad lo requiera.
 - Los observadores y las cuentas de servicio de Cortex no los tienen por defecto.
-- Ser administrador de plataforma no los concede.
+- Ser administrador de plataforma no los concede, y administrar integraciones o credenciales tampoco.
+- Los concede otra persona autorizada, nunca uno mismo desde la aplicación. Las reglas están en el [ADR 0005](0005-autorizacion-por-proyecto.md).
 - Cada asignación, retiro y lectura queda auditada, sin copiar el contenido.
 - El contenido se obtiene bajo demanda, con tamaño limitado, y no se almacena.
 - Los logs y el código fuente nunca se envían automáticamente a modelos de IA.

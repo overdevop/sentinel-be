@@ -1,6 +1,6 @@
 # 0005. Autorización por proyecto
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-28
 - **Issue:** #9
 
@@ -31,8 +31,42 @@ Y, para logs o diffs, permiso sensible en esa asignación
 
 - Sin asignación no hay acceso. Un miembro nuevo no ve ningún proyecto.
 - La regla también se aplica a los administradores de organización. Con `project:manage` pueden gestionar proyectos y asignaciones, pero para leer su contenido necesitan una asignación.
-- Un administrador de organización puede asignarse a sí mismo, porque ya controla las integraciones. Esa acción se audita de forma diferenciada.
+- Un administrador de organización puede asignarse a sí mismo a un proyecto de su organización. Obtiene solo el acceso habitual de su rol, **sin permisos de logs ni diffs**.
 - Los administradores de plataforma no tienen acceso a proyectos por su condición.
+
+### Concesión de permisos sensibles
+
+`pipeline:logs:read` y `pr:diff:read` siempre requieren una concesión explícita, separada de la asignación.
+
+- Los puede conceder otro administrador activo de la misma organización o un administrador de plataforma.
+- **Nadie puede concedérselos a sí mismo desde la aplicación o la API**, sea cual sea su rol.
+- La persona beneficiada debe estar asignada al proyecto. Retirar la asignación elimina también estos permisos.
+- El administrador de plataforma gestiona estas concesiones viendo solo organización, proyecto y miembros. No adquiere acceso a los datos del proyecto.
+- Administrar integraciones o credenciales no concede lectura de código fuente ni de logs.
+- Revocar un permiso tiene efecto en la siguiente solicitud. Un administrador puede revocar los suyos.
+
+#### Instalaciones con un único administrador
+
+Si no hay otra persona que pueda autorizar, la concesión se hace desde la consola del servidor con `php artisan sentinel:grant-project-permission`:
+
+- Exige indicar organización, proyecto, usuario y **un solo permiso**. No admite comodines.
+- Comprueba que el usuario esté activo y asignado al proyecto.
+- Se niega a ejecutarse si existe otro administrador activo que pueda conceder el permiso.
+- Muestra lo que se va a conceder y pide confirmación.
+- La auditoría es obligatoria: si no se puede registrar, el permiso no se concede.
+
+No se incluye un sistema de solicitudes y aprobaciones.
+
+### Auditoría
+
+| Acción | Se registra |
+|---|---|
+| Autoasignación a un proyecto | Como acción distinta de asignar a otra persona |
+| Asignación y retiro de miembros | Sí |
+| Concesión y revocación de permisos sensibles | Sí, con el permiso afectado |
+| Acceso efectivo a logs o diffs | Sí, con el pipeline y paso, o el pull request |
+
+Cada registro incluye actor, usuario beneficiado cuando corresponda, organización, proyecto, fecha y si se originó en la aplicación o en la consola. Nunca incluye el contenido de logs, diffs, credenciales ni otros datos sensibles.
 
 ### Recursos asociados
 
@@ -83,11 +117,14 @@ Las cuentas de servicio (S6) usarán la misma regla con su propia lista de proye
 - **Acceso a todos los proyectos de la organización:** más simple, pero expone proyectos a personas que no los necesitan.
 - **Roles por proyecto:** más flexibles, pero multiplican las combinaciones que hay que explicar y probar.
 - **Acceso automático para administradores de organización:** menos pasos, pero contradice la denegación por defecto y deja menos rastro.
+- **Permitir que un administrador se conceda permisos sensibles:** evita bloqueos, pero elimina el control de una segunda persona.
+- **Flujo de solicitudes y aprobaciones:** más completo, pero innecesario en esta etapa.
 - **Filtrar después de consultar:** los totales y la paginación revelarían datos no autorizados.
 
 ## Consecuencias
 
 - Añadir a una persona requiere dos pasos: la membresía y los proyectos. La interfaz debe explicar por qué alguien no ve datos.
+- Con un único administrador, leer logs o diffs exige acceso a la consola del servidor una vez por permiso y proyecto.
 - Todas las consultas de contenido incorporan un filtro más. Se medirá su costo con volumen representativo.
 - La importación desde Bitbucket depende de que este aislamiento esté terminado y probado.
 - La suite de aislamiento debe cubrir dos proyectos de una misma organización, además de dos organizaciones.
