@@ -34,6 +34,14 @@ services:
       DB_PORT: 3306
       REDIS_HOST: redis
       REDIS_PORT: 6379
+    healthcheck:
+      # PHP-FPM acepta conexiones y sus dependencias responden.
+      test: ['CMD-SHELL', "php -r \"exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);\" && php artisan sentinel:check-dependencies"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+      retries: 5
     # La red pública le permitirá conectarse a los proveedores. No publica ningún puerto.
     networks: [public, internal]
     depends_on:

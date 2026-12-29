@@ -18,6 +18,9 @@ equal 'MariaDB 12.3.4' "$(sql 'select substring_index(version(), "-", 1)')" 12.3
 equal 'Redis 8.12.2' "$(docker compose exec -T redis redis-server --version | sed -E 's/.* v=([0-9.]+).*/\1/')" 8.12.2
 [ "$(api id -u)" != 0 ] && ok 'la API no se ejecuta como root' || fail 'la API se ejecuta como root'
 
+equal 'la API está viva' "$(curl -s "$url/api/v1/health")" '{"data":{"status":"ok"},"meta":{}}'
+limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
+equal 'el proxy limita la ruta de estado' "$limited" '200 429 '
 equal 'la API responde a través del proxy' "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url/api/v1/no-existe")" '404 application/json'
 equal 'el proxy no expone otros archivos' "$(curl -s -o /dev/null -w '%{http_code}' "$url/index.php")" 404
 
@@ -26,6 +29,12 @@ for service in api db redis; do
   equal "$service no publica puertos" "$published" ''
 done
 equal 'el proxy solo escucha en este equipo' "$(docker compose port proxy 8080 | cut -d: -f1)" 127.0.0.1
+
+docker compose stop redis >/dev/null 2>&1
+sleep 2
+equal 'sin Redis, la API sigue viva' "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/health")" 200
+if api php artisan sentinel:check-dependencies >/dev/null 2>&1; then fail 'la comprobación interna no detecta la caída de Redis'; else ok 'la comprobación interna detecta la caída de Redis'; fi
+docker compose up --detach --wait >/dev/null 2>&1
 
 suffix="$RANDOM$RANDOM"
 table="comprobacion_$suffix"
