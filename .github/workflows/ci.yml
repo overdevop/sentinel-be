@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Calidad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, pdo_sqlite, redis-6.4.0
+          tools: composer:2.11.4
+          coverage: none
+        env:
+          fail-fast: true
+
+      - name: Instalar dependencias
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress
+
+      # Cada comprobación se ejecuta aunque falle otra, para ver todos los problemas a la vez.
+      - name: Estilo
+        if: ${{ !cancelled() }}
+        run: composer lint
+
+      - name: Análisis estático
+        if: ${{ !cancelled() }}
+        run: composer analyse
+
+      - name: Pruebas
+        if: ${{ !cancelled() }}
+        run: composer test
+
+      - name: Levantar servicios desechables
+        id: servicios
+        if: ${{ !cancelled() }}
+        run: docker compose -f compose.testing.yaml up --detach --wait
+
+      - name: Pruebas con MariaDB y Redis
+        if: ${{ !cancelled() && steps.servicios.outcome == 'success' }}
+        run: composer test:integration
+
+      - name: Contrato de API
+        if: ${{ !cancelled() }}
+        run: npx --yes @redocly/cli@2.99.0 lint docs/openapi.yaml
+        env:
+          REDOCLY_TELEMETRY: 'off'

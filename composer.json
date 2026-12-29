@@ -38,6 +38,10 @@
             "@php artisan config:clear --ansi",
             "@php artisan test"
         ],
+        "test:integration": [
+            "@putenv SENTINEL_TEST_DATABASE=mariadb",
+            "pest --testsuite=Feature,Integration --exclude-group=sqlite"
+        ],
         "check": [
             "@lint",
             "@analyse",
@@ -53,6 +57,7 @@
         "lint:fix": "Corrige el estilo de código",
         "analyse": "Ejecuta el análisis estático",
         "test": "Ejecuta las pruebas",
+        "test:integration": "Ejecuta las pruebas con MariaDB y Redis locales",
         "check": "Ejecuta estilo, análisis y pruebas"
     },
     "config": {
