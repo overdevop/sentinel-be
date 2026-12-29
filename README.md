@@ -28,18 +28,34 @@ El alcance puede cambiar durante el diseño.
 | Base de datos | MariaDB 12.3 |
 | Caché, sesiones y colas | Redis 8 |
 
-Las versiones exactas y sus motivos están en el [ADR 0001](docs/adr/0001-stack-backend.md). El entorno con Docker, MariaDB y Redis todavía no está disponible.
+Las versiones exactas y sus motivos están en el [ADR 0001](docs/adr/0001-stack-backend.md).
 
 ## Desarrollo
 
-Necesitas PHP 8.5 y Composer 2.
+Solo necesitas Docker con Compose.
 
 ```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-composer check
+bin/setup
 ```
+
+El comando crea `.env` con una contraseña aleatoria, construye la imagen, instala las dependencias, ejecuta las migraciones y espera a que los servicios estén saludables. Se puede repetir sin perder datos. La API queda en `http://localhost:8080`; si ese puerto está ocupado, define `APP_PORT` y `APP_URL` en `.env`.
+
+| Servicio | Puerto en tu equipo |
+|---|---|
+| nginx, única entrada | `127.0.0.1:8080` |
+| API, MariaDB y Redis | Ninguno: solo red interna |
+
+```bash
+docker compose up -d --wait            # iniciar
+docker compose stop                    # detener
+docker compose logs -f api             # ver registros
+docker compose exec api composer check # ejecutar las comprobaciones
+bin/check-environment                  # comprobar versiones, red y persistencia
+```
+
+`docker compose down` conserva los datos. `docker compose down --volumes` los **borra**.
+
+También puedes ejecutar las comprobaciones sin Docker, con PHP 8.5 y Composer 2: `composer install` y `composer check`.
 
 | Comando | Qué hace |
 |---|---|
@@ -63,7 +79,7 @@ El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Mo
 
 ## Integración continua
 
-Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es el check que debe ser obligatorio en la protección de `main`. No se llama a proveedores externos.
+Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es obligatorio en la protección de `main`. No se llama a proveedores externos.
 
 ## Repositorios
 
