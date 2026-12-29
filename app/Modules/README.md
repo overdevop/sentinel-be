@@ -27,10 +27,23 @@ app/Modules/Identity/
 └── Http/        controladores, solicitudes y recursos
 ```
 
+## Datos de una organización
+
+El aislamiento sigue el [ADR 0003](../../docs/adr/0003-aislamiento-por-organizacion.md). Para añadir un recurso:
+
+1. La tabla lleva `organization_id` obligatorio y claves foráneas compuestas hacia otras tablas de la organización.
+2. El modelo usa `BelongsToOrganization`. Las consultas se filtran y las escrituras se comprueban. Sin organización se lanza un error.
+3. La ruta usa los middleware `auth` y `organization`.
+4. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
+
+Las consultas SQL directas, las reglas de validación `exists` y `unique`, y las escrituras masivas (`insert`, `upsert`, `update` sobre una consulta) no están cubiertas del todo: indica la organización y prueba su aislamiento.
+
+`Membership` no usa el filtro porque sirve para decidir el acceso. Consúltala siempre por usuario o por organización.
+
 ## Reglas
 
 - Un módulo solo puede usar de otro lo que esté en su carpeta `Contracts`.
 - Los controladores delegan en casos de uso y no consultan proveedores externos.
 - Las dependencias entre módulos no forman ciclos.
 
-`tests/Architecture` comprueba la primera regla de forma automática.
+`tests/Architecture` comprueba de forma automática la primera regla y que nadie omita el filtro por organización.
