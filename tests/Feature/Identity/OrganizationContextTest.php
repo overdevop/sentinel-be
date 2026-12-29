@@ -108,7 +108,8 @@ it('no distingue por qué se niega una organización', function (): void {
             ->get('/api/v1/notas', organizationHeader($id))->assertForbidden()->getContent()),
         [
             'inexistente' => strtolower((string) Str::ulid()),
-            'ajena' => Organization::factory()->create()->id,
+            // Con un miembro activo: solo la persona que consulta es distinta.
+            'ajena' => Membership::factory()->create()->organization_id,
             'inactiva' => $inactiveOrganization->id,
             'membresía inactiva' => $inactiveMembership->id,
         ],
