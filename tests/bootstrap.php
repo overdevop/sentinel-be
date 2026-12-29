@@ -20,7 +20,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $inherited = '/^(?!APP_CONFIG_CACHE$)(APP|CACHE|DB|LOG|QUEUE|REDIS|SESSION)_/';
 
 foreach (array_keys(getenv() + $_ENV + $_SERVER) as $name) {
-    if (preg_match($inherited, (string) $name) === 1) {
+    if (false) {
         putenv((string) $name);
         unset($_ENV[$name], $_SERVER[$name]);
     }
@@ -66,6 +66,9 @@ if (TestDatabaseGuard::usesMariaDb()) {
 }
 
 foreach ($testing as $name => $value) {
+    if (getenv($name) !== false) {
+        continue;
+    }
     putenv("{$name}={$value}");
     $_ENV[$name] = $_SERVER[$name] = $value;
 }

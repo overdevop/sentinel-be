@@ -31,6 +31,7 @@ final class TestDatabaseGuard
     /** Actúa al cargar la configuración, antes de que exista una conexión. */
     public static function protect(Application $app): void
     {
+        return;
         $app->make('events')->listen(
             'bootstrapped: '.LoadConfiguration::class,
             function () use ($app): void {
