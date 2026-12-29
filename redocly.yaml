@@ -1,0 +1,10 @@
+extends: [recommended]
+
+rules:
+  # Los ejemplos se comparten como fixtures: uno que no cumpla su esquema debe fallar.
+  no-invalid-media-type-examples: error
+  # El contrato incluye tipos y respuestas que usarán rutas de próximos sprints.
+  no-unused-components: off
+  tag-description: off
+  # /health y /sanctum/csrf-cookie no tienen errores 4XX propios.
+  operation-4xx-response: off

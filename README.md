@@ -62,11 +62,24 @@ También puedes ejecutar las comprobaciones sin Docker, con PHP 8.5 y Composer 2
 | `composer check` | Ejecuta estilo, análisis y pruebas |
 | `composer lint` / `composer lint:fix` | Comprueba o corrige el estilo |
 | `composer analyse` | Ejecuta el análisis estático |
-| `composer test` | Ejecuta las pruebas |
+| `composer test` | Ejecuta las pruebas con SQLite en memoria |
+| `composer test:integration` | Ejecuta las pruebas con MariaDB y Redis |
 
-Las pruebas no leen tu archivo `.env` ni las variables de tu terminal y, por ahora, usan SQLite en memoria. No sustituyen la validación con MariaDB.
+Las pruebas no leen archivos `.env` ni las variables de tu terminal. Se detienen antes de conectarse si la base de datos, Redis, la cola, la caché o las sesiones no son de prueba, o si existe una configuración en caché.
+
+Las de integración necesitan la extensión PhpRedis y unos servicios desechables, separados de los de desarrollo:
+
+```bash
+docker compose -f compose.testing.yaml up -d --wait
+composer test:integration
+docker compose -f compose.testing.yaml down
+```
 
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
+
+## Integración continua
+
+Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es el check que debe ser obligatorio en la protección de `main`. No se llama a proveedores externos.
 
 ## Repositorios
 

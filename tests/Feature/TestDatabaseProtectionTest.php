@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\DisposableDatabase;
 use Tests\Support\TestDatabaseGuard;
 
+// Estas pruebas describen el modo predeterminado, con SQLite. test:integration las omite.
+pest()->group('sqlite');
+
 const STOPPED = 'Pruebas detenidas para proteger tus datos';
 
 dataset('ejecutores', ['Pest' => 'vendor/bin/pest', 'PHPUnit' => 'vendor/bin/phpunit']);
@@ -66,7 +69,7 @@ it('rechaza una configuración no autorizada', function (array $changes, string 
     ]);
     $config->set($changes);
 
-    expect(fn () => TestDatabaseGuard::enforce($config))->toThrow(RuntimeException::class, $reason);
+    expect(fn () => TestDatabaseGuard::enforce($config, mariaDb: false))->toThrow(RuntimeException::class, $reason);
 })->with([
     'otro entorno' => [['app.env' => 'local'], 'el entorno no es "testing"'],
     'otro motor' => [['database.default' => 'mariadb'], 'no usa SQLite'],
@@ -81,4 +84,15 @@ it('elimina las conexiones que no son de prueba', function (): void {
     expect(array_keys(config()->array('database.connections')))->toBe(['sqlite'])
         ->and(DB::connection()->getDatabaseName())->toBe(':memory:')
         ->and(fn () => DB::connection('mariadb'))->toThrow(InvalidArgumentException::class);
+});
+
+it('rechaza una configuración en caché aunque sea segura', function (): void {
+    $external = new DisposableDatabase;
+    $cache = $external->directory.'/config.php';
+    file_put_contents($cache, '<?php return '.var_export(config()->all(), true).';');
+
+    $process = $external->runProbe('vendor/bin/pest', ['APP_CONFIG_CACHE' => $cache]);
+
+    expect($process->getExitCode())->not->toBe(0)
+        ->and($process->getOutput().$process->getErrorOutput())->toContain('hay una configuración en caché');
 });
