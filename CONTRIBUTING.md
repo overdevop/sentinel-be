@@ -67,7 +67,7 @@ Refs #16
 - Usa un PR en borrador mientras el trabajo no esté listo para revisión.
 - Todo PR requiere una revisión de código registrada. Si el autor es el único mantenedor, deja constancia de su revisión en un comentario.
 - La decisión de fusionar la toma siempre una persona. Los asistentes y revisores automáticos pueden comentar, pero no aprueban ni fusionan.
-- Las validaciones de CI serán obligatorias en cuanto estén disponibles. No se desactivan protecciones para fusionar.
+- El check **Calidad** es obligatorio para fusionar. No se desactivan protecciones para fusionar.
 
 ## Estrategia de merge
 

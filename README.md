@@ -79,7 +79,7 @@ El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Mo
 
 ## Integración continua
 
-Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es el check que debe ser obligatorio en la protección de `main`. No se llama a proveedores externos.
+Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es obligatorio en la protección de `main`. No se llama a proveedores externos.
 
 ## Repositorios
 
