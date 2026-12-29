@@ -52,11 +52,12 @@ jobs:
         run: composer test
 
       - name: Levantar servicios desechables
+        id: servicios
         if: ${{ !cancelled() }}
         run: docker compose -f compose.testing.yaml up --detach --wait
 
       - name: Pruebas con MariaDB y Redis
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.servicios.outcome == 'success' }}
         run: composer test:integration
 
       - name: Contrato de API

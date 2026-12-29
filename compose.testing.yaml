@@ -30,7 +30,28 @@ services:
 
   # Hace de servidor ajeno: las pruebas de aislamiento comprueban que nunca reciba conexiones.
   # No tiene healthcheck, porque sus conexiones se contarían como si fueran de las pruebas.
+  # Su usuario no existe en ningún otro Redis: permite identificarlo antes de escribir.
   foreign-redis:
     image: redis:8.12.2-trixie
-    command: ['redis-server', '--save', '']
+    command:
+      ['redis-server', '--save', '', '--user', 'default', 'off', '--user', 'sentinel-testing-foreign', 'on',
+       '>sentinel_testing_foreign', '~*', '&*', '+@all']
     ports: ['127.0.0.1:16380:6379']
+
+  # Hace de Redis inesperado, sin contraseña y con un dato que las pruebas no deben alterar.
+  open-redis:
+    image: redis:8.12.2-trixie
+    command:
+      - sh
+      - -c
+      - |
+        redis-server --save '' --protected-mode no &
+        until redis-cli set centinela conservar >/dev/null 2>&1; do sleep 0.2; done
+        touch /tmp/ready
+        wait
+    ports: ['127.0.0.1:16381:6379']
+    healthcheck:
+      test: ['CMD', 'test', '-f', '/tmp/ready']
+      interval: 2s
+      timeout: 3s
+      retries: 30
