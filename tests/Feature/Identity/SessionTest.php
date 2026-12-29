@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
@@ -18,7 +19,7 @@ use function Pest\Laravel\travel;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    Route::middleware(['api', 'auth'])->prefix('api/v1')->group(function (): void {
+    Route::middleware(['api', ...Access::user()])->prefix('api/v1')->group(function (): void {
         Route::get('prueba', fn () => ['id' => Auth::id()]);
         Route::post('prueba', fn () => ['id' => Auth::id()]);
     });
@@ -59,6 +60,13 @@ it('guarda la contraseña con Argon2id y no la expone', function (): void {
     expect($user->password)->toStartWith('$argon2id$')
         ->and($user->toArray())->not->toHaveKey('password')
         ->and(Hash::check(UserFactory::PASSWORD.'x', (string) $user->password))->toBeFalse();
+});
+
+it('usa un coste de Argon2id suficiente', function (): void {
+    /** @var array{argon: array{memory: int, time: int}} $hashing */
+    $hashing = require config_path('hashing.php');
+
+    expect($hashing['argon']['memory'])->toBeGreaterThanOrEqual(65536)->and($hashing['argon']['time'])->toBeGreaterThanOrEqual(4);
 });
 
 it('responde igual ante cualquier credencial incorrecta', function (): void {

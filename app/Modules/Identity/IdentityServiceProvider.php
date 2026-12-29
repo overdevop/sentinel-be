@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity;
 
 use App\Modules\Identity\Contracts\OrganizationContext;
+use App\Modules\Identity\Contracts\ProjectAccess;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Auth\EloquentUserProvider;
@@ -23,6 +24,8 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         // Una instancia por solicitud o job: Laravel la descarta entre uno y otro.
         $this->app->scoped(OrganizationContext::class);
+        $this->app->scoped(CurrentMembership::class);
+        $this->app->bind(ProjectAccess::class, NoProjectAccess::class);
     }
 
     public function boot(): void

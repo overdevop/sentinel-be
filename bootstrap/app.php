@@ -8,6 +8,8 @@ use App\Http\Errors\ErrorRenderer;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\PreventCaching;
 use App\Http\Middleware\RequireCsrfToken;
+use App\Modules\Identity\Http\AuthorizeAccess;
+use App\Modules\Identity\Http\DenyUndeclaredAccess;
 use App\Modules\Identity\Http\LimitSessionDuration;
 use App\Modules\Identity\Http\ResolveOrganization;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -32,17 +34,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->statefulApi();
         $middleware->web(
-            append: LimitSessionDuration::class,
+            append: [LimitSessionDuration::class, DenyUndeclaredAccess::class],
             remove: ShareErrorsFromSession::class,
             replace: [PreventRequestForgery::class => RequireCsrfToken::class],
         );
-        $middleware->api(append: LimitSessionDuration::class);
+        $middleware->api(append: [LimitSessionDuration::class, DenyUndeclaredAccess::class]);
         // Laravel adelanta la autenticación: la sesión vencida debe terminar antes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LimitSessionDuration::class);
 
-        // Se resuelve antes de buscar los modelos de la ruta, que ya se filtran por organización.
-        $middleware->alias(['organization' => ResolveOrganization::class]);
+        // La organización y el permiso se comprueban antes de buscar los modelos de la ruta. Las rutas usan la clase Access.
+        $middleware->alias(['organization' => ResolveOrganization::class, 'access' => AuthorizeAccess::class]);
         $middleware->appendToPriorityList(AuthenticatesRequests::class, ResolveOrganization::class);
+        $middleware->appendToPriorityList(ResolveOrganization::class, AuthorizeAccess::class);
 
         // Sin sesión se responde 401: no hay una página a la que redirigir.
         $middleware->redirectGuestsTo(null);

@@ -33,8 +33,9 @@ El aislamiento sigue el [ADR 0003](../../docs/adr/0003-aislamiento-por-organizac
 
 1. La tabla lleva `organization_id` obligatorio y claves foráneas compuestas hacia otras tablas de la organización.
 2. El modelo usa `BelongsToOrganization`. Las consultas se filtran y las escrituras se comprueban. Sin organización se lanza un error.
-3. La ruta usa los middleware `auth` y `organization`.
-4. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
+3. La ruta declara su acceso con `Access::permission(...)`, que incluye la sesión y la organización. Una ruta sin acceso declarado responde 403.
+4. Los datos de un proyecto se autorizan, además, con `AccessPolicy::authorizeInProject()`, y los logs y diffs con `authorizeSensitive()`.
+5. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
 
 Las consultas SQL directas, las reglas de validación `exists` y `unique`, y las escrituras masivas (`insert`, `upsert`, `update` sobre una consulta) no están cubiertas del todo: indica la organización y prueba su aislamiento.
 

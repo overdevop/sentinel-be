@@ -53,6 +53,11 @@ final class User extends Model implements AuthenticatableContract
         return $this->hasMany(Membership::class);
     }
 
+    public function isPlatformAdministrator(): bool
+    {
+        return PlatformAdministrator::query()->whereKey($this->id)->exists();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
