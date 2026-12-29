@@ -1,0 +1,40 @@
+# Servicios desechables para composer test:integration. Guardan los datos en memoria y se borran al detenerlos.
+# Los puertos y las credenciales son fijos y no se usan fuera de las pruebas: ver tests/Support.
+name: sentinel-testing
+
+services:
+  mariadb:
+    image: mariadb:12.3.4-noble
+    ports: ['127.0.0.1:13306:3306']
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+      MARIADB_DATABASE: sentinel_testing
+      MARIADB_USER: sentinel_testing
+      MARIADB_PASSWORD: sentinel_testing
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  redis:
+    image: redis:8.12.2-trixie
+    command: ['redis-server', '--save', '', '--requirepass', 'sentinel_testing']
+    ports: ['127.0.0.1:16379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'sentinel_testing', '--no-auth-warning', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Hace de servidor ajeno: las pruebas de aislamiento comprueban que nunca reciba conexiones.
+  foreign-redis:
+    image: redis:8.12.2-trixie
+    command: ['redis-server', '--save', '']
+    ports: ['127.0.0.1:16380:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30

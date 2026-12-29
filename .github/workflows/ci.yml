@@ -19,26 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
-    # Contenedores desechables de cada ejecución. Las credenciales solo sirven para ellos.
-    services:
-      mariadb:
-        image: mariadb:12.3.4-noble
-        env:
-          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
-          MARIADB_DATABASE: sentinel_testing
-          MARIADB_USER: sentinel_testing
-          MARIADB_PASSWORD: sentinel_testing
-        ports: ['127.0.0.1:3306:3306']
-        options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:8.12.2-trixie
-        ports: ['127.0.0.1:6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +50,10 @@ jobs:
       - name: Pruebas
         if: ${{ !cancelled() }}
         run: composer test
+
+      - name: Levantar servicios desechables
+        if: ${{ !cancelled() }}
+        run: docker compose -f compose.testing.yaml up --detach --wait
 
       - name: Pruebas con MariaDB y Redis
         if: ${{ !cancelled() }}

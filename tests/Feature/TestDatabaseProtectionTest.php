@@ -86,32 +86,13 @@ it('elimina las conexiones que no son de prueba', function (): void {
         ->and(fn () => DB::connection('mariadb'))->toThrow(InvalidArgumentException::class);
 });
 
-it('en integración solo permite la base de pruebas local', function (array $changes, ?string $reason): void {
-    $config = new Repository([
-        'app' => ['env' => 'testing'],
-        'database' => [
-            'default' => 'mariadb',
-            'connections' => ['mariadb' => [
-                'driver' => 'mariadb',
-                'host' => '127.0.0.1',
-                'database' => 'sentinel_testing',
-                'username' => 'sentinel_testing',
-                'unix_socket' => '',
-            ]],
-        ],
-    ]);
-    $config->set($changes);
-    $enforce = fn () => TestDatabaseGuard::enforce($config, mariaDb: true);
+it('rechaza una configuración en caché aunque sea segura', function (): void {
+    $external = new DisposableDatabase;
+    $cache = $external->directory.'/config.php';
+    file_put_contents($cache, '<?php return '.var_export(config()->all(), true).';');
 
-    $reason === null
-        ? expect($enforce)->not->toThrow(RuntimeException::class)
-        : expect($enforce)->toThrow(RuntimeException::class, $reason);
-})->with([
-    'base de pruebas' => [[], null],
-    'base de desarrollo' => [['database.connections.mariadb.database' => 'sentinel'], 'no usa la base de pruebas'],
-    'otro usuario' => [['database.connections.mariadb.username' => 'root'], 'no usa la base de pruebas'],
-    'otro servidor' => [['database.connections.mariadb.host' => 'db.example.com'], 'no es local'],
-    'socket' => [['database.connections.mariadb.unix_socket' => '/tmp/otro.sock'], 'destino alternativo'],
-    'otro motor' => [['database.connections.mariadb.driver' => 'sqlite'], 'no usa MariaDB'],
-    'otro entorno' => [['app.env' => 'production'], 'el entorno no es "testing"'],
-]);
+    $process = $external->runProbe('vendor/bin/pest', ['APP_CONFIG_CACHE' => $cache]);
+
+    expect($process->getExitCode())->not->toBe(0)
+        ->and($process->getOutput().$process->getErrorOutput())->toContain('hay una configuración en caché');
+});

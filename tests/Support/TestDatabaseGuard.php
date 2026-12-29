@@ -15,7 +15,8 @@ use RuntimeException;
  * De forma predeterminada solo se permite SQLite en memoria. Con SENTINEL_TEST_DATABASE=mariadb se
  * permite, en su lugar, una única base local de MariaDB: `sentinel_testing`.
  *
- * Comprueba la configuración efectiva, venga de los archivos, del entorno o de la caché de Laravel.
+ * Comprueba la configuración efectiva. Una configuración en caché se rechaza siempre, aunque parezca
+ * segura. TestServicesGuard aplica el mismo criterio a Redis, colas, caché y sesiones.
  */
 final class TestDatabaseGuard
 {
@@ -32,7 +33,13 @@ final class TestDatabaseGuard
     {
         $app->make('events')->listen(
             'bootstrapped: '.LoadConfiguration::class,
-            fn () => self::enforce($app->make('config')),
+            function () use ($app): void {
+                if ($app->make('config_loaded_from_cache') === true) {
+                    self::stop('hay una configuración en caché');
+                }
+
+                self::enforce($app->make('config'));
+            },
         );
     }
 
@@ -53,16 +60,24 @@ final class TestDatabaseGuard
             ($connection['database'] ?? null) !== ':memory:' => "la conexión \"{$name}\" no está en memoria",
             default => null,
         };
+        $problem ??= TestServicesGuard::problem($config, $mariaDb);
 
         if ($problem !== null) {
-            throw new RuntimeException(
-                "Pruebas detenidas para proteger tus datos: {$problem}. "
-                .'Solo se permite SQLite en memoria o la base de integración "'.self::MARIADB_NAME.'". Si la configuración está en caché, ejecuta "php artisan config:clear".'
-            );
+            self::stop($problem);
         }
 
         // Cualquier otra conexión deja de existir: usarla por error falla en lugar de conectarse.
         $config->set('database.connections', [$name => $connection]);
+        TestServicesGuard::restrict($config, $mariaDb);
+    }
+
+    private static function stop(string $problem): never
+    {
+        throw new RuntimeException(
+            "Pruebas detenidas para proteger tus datos: {$problem}. "
+            .'Solo se permiten SQLite en memoria o los servicios desechables de compose.testing.yaml. '
+            .'Si la configuración está en caché, ejecuta "php artisan config:clear".'
+        );
     }
 
     /** @param  array<mixed>  $connection */
@@ -70,7 +85,8 @@ final class TestDatabaseGuard
     {
         return match (true) {
             ($connection['driver'] ?? null) !== 'mariadb' => "la conexión \"{$name}\" no usa MariaDB",
-            ($connection['host'] ?? null) !== '127.0.0.1' => "la conexión \"{$name}\" no es local",
+            ($connection['host'] ?? null) !== '127.0.0.1',
+            ($connection['port'] ?? null) !== TestServicesGuard::MARIADB_PORT => "la conexión \"{$name}\" no usa el servidor de pruebas",
             ($connection['database'] ?? null) !== self::MARIADB_NAME,
             ($connection['username'] ?? null) !== self::MARIADB_NAME => "la conexión \"{$name}\" no usa la base de pruebas",
             default => null,

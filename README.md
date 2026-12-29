@@ -49,7 +49,15 @@ composer check
 | `composer test` | Ejecuta las pruebas con SQLite en memoria |
 | `composer test:integration` | Ejecuta las pruebas con MariaDB y Redis |
 
-Las pruebas no leen tu archivo `.env` ni las variables de tu terminal, y se detienen si la base de datos no es de prueba. Las de integración solo aceptan una base local llamada `sentinel_testing`, con ese mismo usuario y contraseña, y la vacían en cada ejecución.
+Las pruebas no leen archivos `.env` ni las variables de tu terminal. Se detienen antes de conectarse si la base de datos, Redis, la cola, la caché o las sesiones no son de prueba, o si existe una configuración en caché.
+
+Las de integración necesitan la extensión PhpRedis y unos servicios desechables, separados de los de desarrollo:
+
+```bash
+docker compose -f compose.testing.yaml up -d --wait
+composer test:integration
+docker compose -f compose.testing.yaml down
+```
 
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
 
