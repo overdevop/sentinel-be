@@ -17,7 +17,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
  *
  * APP_CONFIG_CACHE se conserva: si apunta a una configuración en caché, la comprobación final la rechaza.
  */
-$inherited = '/^(?!APP_CONFIG_CACHE$)(APP|CACHE|DB|LOG|QUEUE|REDIS|SESSION)_/';
+$inherited = '/^(?!APP_CONFIG_CACHE$)(APP|CACHE|DB|LOG|QUEUE|REDIS|SANCTUM|SESSION)_/';
 
 foreach (array_keys(getenv() + $_ENV + $_SERVER) as $name) {
     if (preg_match($inherited, (string) $name) === 1) {

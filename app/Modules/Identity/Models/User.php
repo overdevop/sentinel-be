@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Models;
 
 use Database\Factories\Identity\UserFactory;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -20,16 +22,30 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string $email
  * @property Status $status
+ * @property string|null $password Hash. Es null hasta que se activa la cuenta.
  */
 #[UseFactory(UserFactory::class)]
-final class User extends Model
+final class User extends Model implements AuthenticatableContract
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasUlids;
+    use Authenticatable, HasFactory, HasUlids;
 
     protected $attributes = ['status' => Status::Active->value];
 
     protected $fillable = ['name', 'email'];
+
+    protected $hidden = ['password'];
+
+    /** Sin columna: no existe la opción "recordarme" (docs/adr/0002). */
+    public function getRememberTokenName(): string
+    {
+        return '';
+    }
+
+    public static function normalizeEmail(string $email): string
+    {
+        return Str::lower(trim($email));
+    }
 
     /** @return HasMany<Membership, $this> */
     public function memberships(): HasMany
@@ -40,7 +56,7 @@ final class User extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['status' => Status::class];
+        return ['status' => Status::class, 'password' => 'hashed'];
     }
 
     /**
@@ -50,6 +66,6 @@ final class User extends Model
      */
     protected function email(): Attribute
     {
-        return Attribute::set(fn (string $value): string => Str::lower(trim($value)));
+        return Attribute::set(self::normalizeEmail(...));
     }
 }

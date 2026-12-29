@@ -15,6 +15,7 @@ SENTINEL es una aplicación web privada: un frontend Angular que consume una API
 - Se usa Laravel Sanctum en modo SPA, con el guard `web` y cookie de sesión. No se emiten tokens para el navegador.
 - La cookie de sesión es `HttpOnly`, `SameSite=Lax` y `Secure` en producción, sin atributo `Domain`.
 - La cookie `XSRF-TOKEN` sí es legible por JavaScript: Angular la envía en el encabezado `X-XSRF-TOKEN`.
+- El token CSRF se exige en toda escritura. Laravel 13 lo omite de forma predeterminada si `Sec-Fetch-Site` indica el mismo origen, y ese atajo se desactiva para que la regla no dependa del navegador.
 - El identificador de sesión se regenera al iniciar sesión y la sesión se invalida al cerrarla.
 - Las sesiones se guardan en Redis. Vencen tras 120 minutos de inactividad y, como máximo, a las 12 horas.
 - No hay opción "recordarme" en v0.1.0.
