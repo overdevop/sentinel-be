@@ -110,6 +110,8 @@ it('rechaza una configuración en caché con MariaDB de prueba y un Redis ajeno'
 
     [$process, $connections] = runQueueProbe(['APP_CONFIG_CACHE' => (string) $cache]);
     unlink((string) $cache);
+    fwrite(STDERR, 'CONTROL conexiones='.$connections.' contenido='.json_encode(foreignContents()).PHP_EOL);
+    expectForeignRedisUntouched();
 
     expect($process->getExitCode())->not->toBe(0)
         ->and($process->getOutput().$process->getErrorOutput())->toContain('hay una configuración en caché')
