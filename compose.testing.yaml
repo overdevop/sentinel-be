@@ -29,12 +29,8 @@ services:
       retries: 30
 
   # Hace de servidor ajeno: las pruebas de aislamiento comprueban que nunca reciba conexiones.
+  # No tiene healthcheck, porque sus conexiones se contarían como si fueran de las pruebas.
   foreign-redis:
     image: redis:8.12.2-trixie
     command: ['redis-server', '--save', '']
     ports: ['127.0.0.1:16380:6379']
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 2s
-      timeout: 3s
-      retries: 30
