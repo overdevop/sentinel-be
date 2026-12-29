@@ -43,15 +43,18 @@ El comando crea `.env` con una contraseña aleatoria, construye la imagen, insta
 | Servicio | Puerto en tu equipo |
 |---|---|
 | nginx, única entrada | `127.0.0.1:8080` |
-| API, MariaDB y Redis | Ninguno: solo red interna |
+| API, worker, scheduler, MariaDB y Redis | Ninguno: solo red interna |
 
 ```bash
 docker compose up -d --wait            # iniciar
 docker compose stop                    # detener
 docker compose logs -f api             # ver registros
 docker compose exec api composer check # ejecutar las comprobaciones
-bin/check-environment                  # comprobar versiones, red y persistencia
+docker compose restart worker          # aplicar cambios de código en los jobs
+bin/check-environment                  # comprobar versiones, red, colas y persistencia
 ```
+
+El worker procesa las colas con Horizon y el scheduler ejecuta las tareas de `routes/console.php`. El panel web de Horizon no se publica: consulta su estado con `docker compose exec worker php artisan horizon:status`.
 
 `docker compose down` conserva los datos. `docker compose down --volumes` los **borra**.
 

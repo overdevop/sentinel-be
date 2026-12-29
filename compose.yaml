@@ -1,5 +1,24 @@
 name: sentinel
 
+x-app: &app
+  image: sentinel-api:development
+  volumes:
+    - .:/app
+  environment:
+    DB_HOST: db
+    DB_PORT: 3306
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+  # La red pública permitirá conectarse a los proveedores. No se publica ningún puerto.
+  networks: [public, internal]
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+
 services:
   proxy:
     image: nginx:1.30.9
@@ -21,28 +40,41 @@ services:
     restart: unless-stopped
 
   api:
+    <<: *app
     build:
       context: .
       target: development
       args:
         APP_UID: ${APP_UID:-1000}
-    image: sentinel-api:development
-    volumes:
-      - .:/app
-    environment:
-      DB_HOST: db
-      DB_PORT: 3306
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    # La red pública le permitirá conectarse a los proveedores. No publica ningún puerto.
-    networks: [public, internal]
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    security_opt: ['no-new-privileges:true']
-    restart: unless-stopped
+
+  # Procesa las colas. Al detenerse espera a que termine el job en curso.
+  worker:
+    <<: *app
+    command: ['php', 'artisan', 'horizon']
+    # La imagen usa SIGQUIT, que solo entiende PHP-FPM: sin esto, Docker cortaría el job en curso.
+    stop_signal: SIGTERM
+    stop_grace_period: 75s
+    healthcheck:
+      test: ['CMD', 'php', 'artisan', 'horizon:status']
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+      retries: 3
+
+  # Una sola instancia: ejecuta las tareas de routes/console.php.
+  scheduler:
+    <<: *app
+    command: ['php', 'artisan', 'schedule:work']
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ['CMD', 'php', 'artisan', 'sentinel:scheduler-heartbeat', '--check']
+      interval: 10s
+      timeout: 5s
+      # La primera tarea se ejecuta al comenzar el siguiente minuto.
+      start_period: 75s
+      start_interval: 2s
+      retries: 3
 
   db:
     image: mariadb:12.3.4-noble
