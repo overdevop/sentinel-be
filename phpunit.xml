@@ -3,6 +3,7 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          colors="true"
+         defaultTestSuite="Architecture,Unit,Feature"
          failOnDeprecation="true"
          failOnWarning="true"
          failOnRisky="true"
@@ -16,6 +17,10 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+        </testsuite>
+        <!-- Necesita MariaDB y Redis. Se ejecuta con: composer test:integration -->
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
     <source>
