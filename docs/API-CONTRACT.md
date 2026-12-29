@@ -75,21 +75,26 @@ Contrato completo en [openapi.yaml](openapi.yaml). Respuestas y solicitudes de e
 ### Códigos de error
 
 `error.code` es estable y `error.message` puede cambiar. En 422, `details.fields` indica los mensajes de cada campo.
+`error.requestId` coincide con el encabezado `X-Request-Id`, presente en todas las respuestas, y permite localizar
+la solicitud en los registros. Los códigos 400, 405 y 413 pueden aparecer en cualquier ruta.
 
 | HTTP | Código | Mensaje |
 |---|---|---|
+| 400 | `BAD_REQUEST` | La solicitud no es válida. |
 | 401 | `UNAUTHENTICATED` | Inicia sesión para continuar. |
 | 403 | `FORBIDDEN` | No tienes permiso para realizar esta acción. |
 | 403 | `ORGANIZATION_ACCESS_DENIED` | No tienes acceso a esta organización. |
 | 403 | `SENSITIVE_PERMISSION_REQUIRED` | Necesitas un permiso adicional en este proyecto. |
 | 403 | `SELF_ROLE_CHANGE` | No puedes cambiar tu propio rol. |
 | 404 | `NOT_FOUND` | El recurso no existe o no está disponible. |
+| 405 | `METHOD_NOT_ALLOWED` | El método no está permitido en esta ruta. |
 | 409 | `LAST_PLATFORM_ADMIN` | Debe quedar al menos un administrador de plataforma activo. |
 | 409 | `LAST_ORGANIZATION_ADMIN` | La organización debe conservar al menos un administrador activo. |
 | 409 | `MEMBERSHIP_EXISTS` | La persona ya pertenece a la organización. |
 | 409 | `USER_ALREADY_ACTIVATED` | La cuenta ya fue activada. |
 | 409 | `USER_INACTIVE` | La cuenta está desactivada. |
 | 409 | `USER_NOT_ACTIVATED` | La persona todavía no ha activado su cuenta. |
+| 413 | `PAYLOAD_TOO_LARGE` | La solicitud supera el tamaño permitido. |
 | 419 | `CSRF_TOKEN_MISMATCH` | La sesión del formulario venció. Inténtalo de nuevo. |
 | 422 | `VALIDATION_FAILED` | Revisa los datos enviados. |
 | 422 | `INVALID_CREDENTIALS` | El correo o la contraseña no son correctos. |

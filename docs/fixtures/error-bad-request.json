@@ -1,0 +1,11 @@
+{
+  "summary": "400 BAD_REQUEST",
+  "value": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "La solicitud no es válida.",
+      "requestId": "req-ejemplo-0001",
+      "details": {}
+    }
+  }
+}
