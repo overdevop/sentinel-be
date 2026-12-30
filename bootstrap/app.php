@@ -9,7 +9,6 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\PreventCaching;
 use App\Http\Middleware\RequireCsrfToken;
 use App\Modules\Identity\Http\AuthorizeAccess;
-use App\Modules\Identity\Http\DenyUndeclaredAccess;
 use App\Modules\Identity\Http\LimitSessionDuration;
 use App\Modules\Identity\Http\ResolveOrganization;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -34,11 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->statefulApi();
         $middleware->web(
-            append: [LimitSessionDuration::class, DenyUndeclaredAccess::class],
+            append: LimitSessionDuration::class,
             remove: ShareErrorsFromSession::class,
             replace: [PreventRequestForgery::class => RequireCsrfToken::class],
         );
-        $middleware->api(append: [LimitSessionDuration::class, DenyUndeclaredAccess::class]);
+        $middleware->api(append: LimitSessionDuration::class);
         // Laravel adelanta la autenticación: la sesión vencida debe terminar antes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LimitSessionDuration::class);
 

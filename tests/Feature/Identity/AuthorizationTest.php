@@ -16,6 +16,7 @@ use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\Browser;
@@ -112,15 +113,33 @@ it('aplica el permiso de la ruta según el rol', function (Role $role, int $stat
     [Role::OrganizationAdmin, 200], [Role::TechLead, 403], [Role::Developer, 403], [Role::Observer, 403],
 ]);
 
-it('deniega una ruta que no declara su acceso', function (string $group): void {
-    Route::middleware([$group])->get('/api/v1/prueba', fn () => ['dato' => 'privado']);
+/** @param Closure(RoutingRoute): mixed $configure */
+it('deniega una ruta que no comprueba su acceso', function (Closure $configure): void {
+    $configure(Route::get('/api/v1/prueba', fn () => ['dato' => 'privado']));
     $admin = memberWith(Role::OrganizationAdmin);
 
     $response = browserFor($admin->user)->get('/api/v1/prueba', ['X-Organization-Id' => $admin->organization_id])
         ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
 
     expect($response->getContent())->not->toContain('privado');
-})->with(['api', 'web']);
+})->with([
+    'grupo api' => [fn (RoutingRoute $route) => $route->middleware('api')],
+    'grupo web' => [fn (RoutingRoute $route) => $route->middleware('web')],
+    'fuera de los grupos' => [fn (RoutingRoute $route) => $route],
+    'solo con sesión' => [fn (RoutingRoute $route) => $route->middleware(['api', 'auth'])],
+    'acceso excluido' => [fn (RoutingRoute $route) => $route->middleware(['api', ...Access::platformAdministrator()])->withoutMiddleware('access:platform')],
+    'acceso y sesión excluidos' => [fn (RoutingRoute $route) => $route->middleware(['api', ...Access::platformAdministrator()])->withoutMiddleware(['auth', 'access:platform'])],
+]);
+
+/** @param list<string> $excluded */
+it('no concede acceso si la ruta excluye la sesión o la organización', function (array $excluded): void {
+    Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->withoutMiddleware($excluded)
+        ->get('/api/v1/prueba', fn () => ['dato' => 'privado']);
+
+    $response = (new Browser)->get('/api/v1/prueba');
+
+    expect($response->isSuccessful())->toBeFalse()->and($response->getContent())->not->toContain('privado');
+})->with([[['auth']], [['organization']], [['auth', 'organization']]]);
 
 it('no aplica el rol de una organización en otra', function (): void {
     Route::middleware(['api', ...Access::permission(Permission::MemberRead)])->get('/api/v1/prueba', fn () => []);
@@ -219,7 +238,7 @@ it('declara en cada ruta el acceso que indica el contrato', function (): void {
     expect($routes)->not->toBeEmpty();
 
     foreach ($routes as $route) {
-        $access = DenyUndeclaredAccess::accessOf($route);
+        $access = app(DenyUndeclaredAccess::class)->accessOf($route);
         $key = $route->methods()[0].' /'.preg_replace('/\{\w+}/', '{}', $route->uri());
         expect($documented)->toHaveKey($key)
             ->and($access)->not->toBeNull()
