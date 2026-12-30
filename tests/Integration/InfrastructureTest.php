@@ -29,6 +29,17 @@ final class IntegrationProbeJob implements ShouldQueue
     }
 }
 
+final class FailingQueryJob implements ShouldQueue
+{
+    use InteractsWithQueue;
+    use Queueable;
+
+    public function handle(): void
+    {
+        DB::select("select * from no_existe where email = 'persona@example.com'");
+    }
+}
+
 it('usa las versiones acordadas de MariaDB y PhpRedis', function (): void {
     expect(DB::selectOne('select version() as version')->version)->toStartWith('12.3.')
         ->and(phpversion('redis'))->toBe('6.4.0')
@@ -75,4 +86,14 @@ it('procesa un job desde la cola de Redis', function (): void {
     Artisan::call('queue:work', ['--once' => true]);
 
     expect(Cache::get('job'))->toBe('procesado')->and(Queue::size())->toBe(0);
+});
+
+it('un job fallido no guarda los valores de la consulta', function (): void {
+    Queue::push(new FailingQueryJob);
+    Artisan::call('queue:work', ['--once' => true, '--tries' => 1]);
+
+    $stored = DB::table('failed_jobs')->value('exception');
+
+    expect($stored)->toBeString()->toContain('no_existe')
+        ->and($stored)->not->toContain('persona@example.com');
 });
