@@ -55,6 +55,18 @@ it('no confunde con una fuga un valor común a ambos registros', function (): vo
         ->and($probe('todas'))->toContain('muestra datos de otra organización');
 });
 
+it('admite una creación con valores únicos', function (): void {
+    noteRoute('POST', 'notas', function (Request $request): OrganizationNote {
+        abort_if(OrganizationNote::query()->where('text', $request->input('text'))->exists(), 422);
+
+        return OrganizationNote::query()->create(['text' => $request->input('text')]);
+    });
+    $probe = fn (array|Closure $body): array => IsolationProbe::problems('POST', '/api/v1/notas', Permission::MemberManage, noteOfProject(...), $body);
+
+    expect($probe(fn (): array => ['text' => Str::random(12)]))->toBe([])
+        ->and($probe(['text' => 'siempre igual']))->toBe(['el acceso legítimo responde 422']);
+});
+
 it('detecta un endpoint sin aislamiento', function (string $method, string $uri, Closure $action, string $problem): void {
     noteRoute($method, $uri, $action);
 

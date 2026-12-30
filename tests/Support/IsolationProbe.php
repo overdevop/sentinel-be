@@ -45,26 +45,26 @@ final class IsolationProbe
     /**
      * @param  string  $uri  Usa {id} para el registro y {project} para el proyecto. {project} también se admite en el cuerpo
      * @param  Closure(string $organizationId, string $projectId): Model  $create  Crea un registro en esa organización y proyecto
-     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>|Closure(): array<string, mixed>  $body  Usa un closure si contiene valores únicos
      */
     private function __construct(
         private readonly string $method,
         private readonly string $uri,
         private readonly Permission $permission,
         private readonly Closure $create,
-        private readonly array $body,
+        private readonly array|Closure $body,
     ) {
-        $this->targetsProject = str_contains($uri.json_encode($body), '{project}');
+        $this->targetsProject = str_contains($uri.json_encode($this->body()), '{project}');
         $this->listing = $method === 'GET' && ! str_contains($uri, '{id}');
     }
 
     /**
      * @param  Closure(string $organizationId, string $projectId): Model  $create
-     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>|Closure(): array<string, mixed>  $body  Usa un closure si contiene valores únicos
      * @param  bool  $perProject  El endpoint también exige que el proyecto esté asignado
      * @return list<string>
      */
-    public static function problems(string $method, string $uri, Permission $permission, Closure $create, array $body = [], bool $perProject = false): array
+    public static function problems(string $method, string $uri, Permission $permission, Closure $create, array|Closure $body = [], bool $perProject = false): array
     {
         $probe = new self($method, $uri, $permission, $create, $body);
         $probe->run($perProject);
@@ -188,12 +188,18 @@ final class IsolationProbe
     private function send(Browser $browser, ?string $organizationId, ?Model $record, array $data = []): TestResponse
     {
         $uri = str_replace(['{id}', '{project}'], [$record === null ? self::UNKNOWN : self::key($record), $this->project], $this->uri);
-        $body = $this->body;
+        $body = $this->body();
         array_walk_recursive($body, function (mixed &$value): void {
             $value = $value === '{project}' ? $this->project : $value;
         });
 
         return $browser->request($this->method, $uri, [...$body, ...$data], $organizationId === null ? [] : ['X-Organization-Id' => $organizationId]);
+    }
+
+    /** @return array<string, mixed> */
+    private function body(): array
+    {
+        return $this->body instanceof Closure ? ($this->body)() : $this->body;
     }
 
     /** @param Closure(): mixed $attempt */

@@ -20,7 +20,7 @@ Agrega una entrada en `isolatedEndpoints()`:
 
 - **Dirección:** usa `{id}` para el registro. Sin `{id}`, un `GET` se trata como una lista.
 - **Registro:** el closure se ejecuta en la organización indicada y devuelve un modelo nuevo en cada llamada, con textos distintos y de al menos 8 caracteres. Con ellos se detecta si la respuesta contiene datos ajenos.
-- **Cuerpo:** en una escritura, indica en `body` datos válidos.
+- **Cuerpo:** en una escritura, indica en `body` datos válidos. La suite envía varias solicitudes correctas, así que, si un campo debe ser único, usa un closure que genere datos nuevos: `fn (): array => ['key' => Str::random(12)]`.
 - **Proyectos:** usa `perProject: true` si los datos pertenecen a un proyecto. Escribe `{project}` donde vaya su identificador, en la dirección o en el cuerpo; es obligatorio al crear. La suite sustituye `ProjectAccess` por uno que solo asigna un proyecto.
 
 ### Qué comprueba
