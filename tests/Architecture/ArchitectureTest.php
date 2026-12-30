@@ -27,6 +27,8 @@ it('impide omitir el filtro por organización', function (): void {
         // La propia protección.
         'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
+        // Lee un enum, no una tabla.
+        'Modules/Identity/Http/AuthorizeAccess.php usa from',
     ])
         ->and(ScopeBypass::methods('<?php Nota::query()->withoutGlobalScopes()->get(); $nota->saveQuietly();'))
         ->toBe(['withoutGlobalScopes', 'saveQuietly'])
