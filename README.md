@@ -75,6 +75,14 @@ composer test:integration
 docker compose -f compose.testing.yaml down
 ```
 
+### Sesión
+
+El navegador se autentica con una cookie, no con un token ([ADR 0002](docs/adr/0002-sesion-web-mismo-origen.md)). En producción:
+
+- Sirve SENTINEL por HTTPS y define `SESSION_SECURE_COOKIE=true`, que es el valor predeterminado. Las cookies son `SameSite=Lax`, y la de sesión, además, `HttpOnly`.
+- Define en `SANCTUM_STATEFUL_DOMAINS` el dominio público, con su puerto si no es el habitual. Desde otro origen la sesión no se reconoce.
+- Conserva `APP_KEY` en secreto: cifra las cookies y las sesiones.
+
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
 
 ## Integración continua
