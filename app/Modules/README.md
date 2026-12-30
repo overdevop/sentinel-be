@@ -56,3 +56,28 @@ El SQL directo (`DB::table()`, `DB::select()`, `whereRaw()`), los `join` desde u
 - Las dependencias entre módulos no forman ciclos.
 
 `tests/Architecture` comprueba de forma automática la primera regla y que nadie omita el filtro por organización.
+
+## Auditoría
+
+Un módulo registra una acción con `Identity\Contracts\AuditTrail`, sin conocer dónde se guarda:
+
+```php
+DB::transaction(function () use ($membership, $actor): void {
+    $membership->save();
+
+    $this->audit->record(new AuditEvent(
+        actor: AuditActor::user($actor->id),
+        action: AuditAction::MembershipRoleChanged,
+        organizationId: $membership->organization_id,
+        entityId: $membership->id,
+        metadata: ['previousRole' => 'observer', 'role' => 'developer'],
+    ));
+});
+```
+
+- **Misma transacción:** si la operación se revierte, no queda un registro de éxito. Si no se puede auditar, la operación falla. La única excepción es cerrar sesión: la sesión se cierra siempre, la respuesta es 204 y el fallo de auditoría queda en el registro de errores.
+- **Misma organización:** con una organización activa, solo se admiten registros de esa organización. Sin ella, por ejemplo en un comando o al iniciar sesión, se registra la que indique la acción.
+- **Actor explícito:** `user`, `anonymous`, `console` o `system`. En un job originado por una persona, el actor es esa persona.
+- **Listas cerradas:** la acción es un caso de `AuditAction`, que define también el tipo de entidad. Los metadatos usan las claves de `AuditField`, y cada una acepta solo identificadores o valores de una lista. Añade el caso nuevo junto con el código que lo usa. No aceptes un valor solo por su forma.
+- **Correlación:** el identificador de la solicitud se añade solo, también en los jobs que origina.
+- **Solo añadir:** la base de datos rechaza modificar o eliminar un registro.
