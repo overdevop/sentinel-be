@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity;
+
+use App\Modules\Identity\Models\Status;
+use App\Modules\Identity\Models\User;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+final class IdentityServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        // Una cuenta desactivada o sin activar no existe para la autenticación. Como la cuenta se consulta en cada
+        // solicitud, desactivarla también termina sus sesiones abiertas.
+        Auth::provider('active-users', fn (Application $app): EloquentUserProvider => (new EloquentUserProvider($app->make('hash'), User::class))
+            ->withQuery(fn (Builder $query) => $query->where('status', Status::Active)->whereNotNull('password')));
+
+        RateLimiter::for('login', function (Request $request): array {
+            $email = $request->input('email');
+            $email = is_string($email) ? User::normalizeEmail($email) : '';
+
+            return [
+                Limit::perMinute(20)->by('ip:'.$request->ip()),
+                Limit::perMinute(5)->by('email:'.$request->ip().'|'.$email),
+            ];
+        });
+    }
+}

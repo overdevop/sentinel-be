@@ -6,13 +6,20 @@ use App\Http\Errors\ApiException;
 use App\Http\Errors\DatabaseErrorReporter;
 use App\Http\Errors\ErrorRenderer;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\PreventCaching;
+use App\Http\Middleware\RequireCsrfToken;
+use App\Modules\Identity\Http\LimitSessionDuration;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
+        web: __DIR__.'/../routes/session.php',
         api: __DIR__.'/../routes/api.php',
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
@@ -20,6 +27,20 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Va primero para que cualquier error posterior ya tenga identificador.
         $middleware->prepend(AssignRequestId::class);
+        $middleware->append(PreventCaching::class);
+
+        $middleware->statefulApi();
+        $middleware->web(
+            append: LimitSessionDuration::class,
+            remove: ShareErrorsFromSession::class,
+            replace: [PreventRequestForgery::class => RequireCsrfToken::class],
+        );
+        $middleware->api(append: LimitSessionDuration::class);
+        // Laravel adelanta la autenticación: la sesión vencida debe terminar antes.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, LimitSessionDuration::class);
+
+        // Sin sesión se responde 401: no hay una página a la que redirigir.
+        $middleware->redirectGuestsTo(null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Este servicio solo expone una API: nunca responde errores en HTML.
