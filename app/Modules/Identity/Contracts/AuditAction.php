@@ -10,12 +10,14 @@ enum AuditAction: string
     case SessionStarted = 'session.started';
     case SessionEnded = 'session.ended';
     case SessionLoginFailed = 'session.login_failed';
+    case PlatformAdministratorCreated = 'platform_administrator.created';
 
     /** Tipo de entidad sobre la que se actúa. */
     public function entity(): AuditEntity
     {
         return match ($this) {
-            self::SessionStarted, self::SessionEnded, self::SessionLoginFailed => AuditEntity::User,
+            self::SessionStarted, self::SessionEnded, self::SessionLoginFailed,
+            self::PlatformAdministratorCreated => AuditEntity::User,
         };
     }
 }
