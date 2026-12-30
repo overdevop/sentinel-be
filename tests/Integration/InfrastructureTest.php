@@ -34,9 +34,11 @@ final class FailingQueryJob implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
+    public function __construct(private readonly string $sql) {}
+
     public function handle(): void
     {
-        DB::select("select * from no_existe where email = 'persona@example.com'");
+        DB::select($this->sql);
     }
 }
 
@@ -88,12 +90,17 @@ it('procesa un job desde la cola de Redis', function (): void {
     expect(Cache::get('job'))->toBe('procesado')->and(Queue::size())->toBe(0);
 });
 
-it('un job fallido no guarda los valores de la consulta', function (): void {
-    Queue::push(new FailingQueryJob);
+it('un job fallido no guarda la consulta ni sus valores', function (string $sql): void {
+    Queue::push(new FailingQueryJob($sql));
     Artisan::call('queue:work', ['--once' => true, '--tries' => 1]);
 
     $stored = DB::table('failed_jobs')->value('exception');
 
-    expect($stored)->toBeString()->toContain('no_existe')
-        ->and($stored)->not->toContain('persona@example.com');
-});
+    expect($stored)->toBeString()->toContain('SQLSTATE')->toContain('SQL: select')
+        ->and($stored)->not->toContain('persona')
+        ->and($stored)->not->toContain('no_existe');
+})->with([
+    'valor literal' => ["select * from no_existe where email = 'persona@example.com'"],
+    'tabla dinámica' => ['select * from `persona@example.com`'],
+    'consulta mal construida' => ['select * from no_existe where email = persona@example.com'],
+]);

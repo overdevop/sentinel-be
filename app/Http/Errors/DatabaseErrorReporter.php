@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Errors;
 
+use App\Database\QueryOperation;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Registra los errores de base de datos con lo necesario para localizarlos.
  *
- * La conexión ya quitó los valores de la consulta (App\Database\WithoutQueryValues).
+ * Nunca incluye la consulta, que puede contener datos (App\Database\WithoutQueryValues).
  */
 final class DatabaseErrorReporter
 {
@@ -20,7 +21,7 @@ final class DatabaseErrorReporter
             'connection' => $exception->getConnectionName(),
             'sqlState' => $exception->errorInfo[0] ?? null,
             'driverCode' => $exception->errorInfo[1] ?? null,
-            'sql' => $exception->getSql(),
+            'operation' => QueryOperation::fromSql($exception->getSql())->value,
             'origin' => self::originOf($exception),
         ]);
     }

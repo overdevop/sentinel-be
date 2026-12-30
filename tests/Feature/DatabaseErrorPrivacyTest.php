@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Database\QueryOperation;
+use App\Database\SqliteConnection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +29,12 @@ function failingQueries(): array
         'comillas dobles' => [fn () => DB::select('select * from no_existe where email = "'.PRIVATE_EMAIL.'"')],
         'comentario al principio' => [fn () => DB::select('/* '.PRIVATE_EMAIL.' */ select * from no_existe')],
         'comentario de línea al principio' => [fn () => DB::select('-- '.PRIVATE_EMAIL."\nselect * from no_existe")],
+        'tabla dinámica' => [fn () => DB::select('select * from `'.PRIVATE_EMAIL.'`')],
+        'columna dinámica' => [fn () => DB::table('failed_jobs')->select('uuid')->where(PRIVATE_EMAIL, 1)->get()],
+        'orden dinámico' => [fn () => DB::table('failed_jobs')->orderBy(PRIVATE_EMAIL)->get()],
+        'texto sin comillas' => [fn () => DB::select('select * from no_existe where email = '.PRIVATE_EMAIL)],
+        'solo el valor' => [fn () => DB::select(PRIVATE_EMAIL.' 987654')],
+        'valor pegado a la operación' => [fn () => DB::select('selectpersona@example.com')],
         'comentario' => [fn () => DB::select('select * from no_existe /* '.PRIVATE_EMAIL.' */')],
     ];
 }
@@ -44,18 +52,50 @@ function failureOf(Closure $query): QueryException
 
 function expectWithoutPrivateData(string $content): void
 {
-    foreach ([PRIVATE_EMAIL, '987654', 'Higgins'] as $value) {
+    // También fragmentos: un valor cortado sigue siendo un dato.
+    foreach (['persona', '987654', 'Higgins', 'no_existe'] as $value) {
         expect($content)->not->toContain($value);
     }
 }
 
-it('la excepción no contiene los valores de la consulta', function (Closure $query): void {
+/** Todo lo que ofrece la excepción y las que contiene. */
+function contentsOf(Throwable $exception): string
+{
+    $contents = [];
+
+    for ($error = $exception; $error !== null; $error = $error->getPrevious()) {
+        $contents[] = [(string) $error, $error->getCode(), $error instanceof PDOException ? $error->errorInfo : null];
+
+        if ($error instanceof QueryException) {
+            $contents[] = [$error->getSql(), $error->getRawSql(), $error->getBindings(), $error->getConnectionDetails()];
+        }
+
+        if ($error instanceof UniqueConstraintViolationException) {
+            $contents[] = [$error->index, $error->columns];
+        }
+    }
+
+    return json_encode($contents, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+}
+
+it('la excepción completa no contiene la consulta ni sus valores', function (Closure $query): void {
     $exception = failureOf($query);
 
-    expectWithoutPrivateData((string) $exception);
-    expect($exception->getBindings())->toBe([])
+    expectWithoutPrivateData(contentsOf($exception));
+    expect($exception->getSql())->toBeIn(array_column(QueryOperation::cases(), 'value'))
         ->and($exception->errorInfo[1] ?? null)->toBeInt();
 })->with(failingQueries());
+
+it('reconoce la operación solo con una lista cerrada', function (string $sql, QueryOperation $operation): void {
+    expect(QueryOperation::fromSql($sql))->toBe($operation);
+})->with([
+    ['  SELECT 1', QueryOperation::Select],
+    ["insert\ninto t", QueryOperation::Insert],
+    ['selectpersona', QueryOperation::Other],
+    ['persona', QueryOperation::Other],
+    ['/* persona */ select 1', QueryOperation::Other],
+    ['', QueryOperation::Other],
+]);
 
 it('el registro permite localizar el fallo sin los valores', function (Closure $query): void {
     $log = (string) tempnam(sys_get_temp_dir(), 'sentinel-log-');
@@ -74,45 +114,82 @@ it('el registro permite localizar el fallo sin los valores', function (Closure $
 
     expectWithoutPrivateData($content);
     expect($content)->toContain((string) $wrapped)->toContain((string) $direct)
+        ->toContain('"operation":')
         ->toContain('driverCode')
         ->toContain('tests/Feature/DatabaseErrorPrivacyTest.php');
 })->with(failingQueries());
 
-it('un valor no evita la limpieza por parecerse a un fallo temporal', function (string $phrase): void {
-    $row = ['uuid' => $phrase.' '.PRIVATE_EMAIL, 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
-    DB::table('failed_jobs')->insert($row);
-
-    expectWithoutPrivateData((string) failureOf(fn () => DB::table('failed_jobs')->insert($row)));
-    // El nombre de la tabla se conserva en la consulta, pero no lo que responde la base de datos.
-    $error = failureOf(fn () => DB::select('select * from `'.$phrase.' '.PRIVATE_EMAIL.'`'))->getPrevious();
-    expectWithoutPrivateData((string) $error?->getMessage());
-})->with(['database is locked', 'Lost connection']);
-
-it('conserva lo que Laravel necesita para reconectar o reintentar', function (string $message, bool $lost): void {
-    $connection = DB::connection();
-    $detect = fn (string $detector, Throwable $error): mixed => (new ReflectionMethod($connection, $detector))->invoke($connection, $error);
-
-    try {
-        (new ReflectionMethod($connection, 'runQueryCallback'))->invoke($connection, 'select 1', [], fn () => throw new PDOException($message));
-    } catch (QueryException $exception) {
-    }
-
-    $error = ($exception ?? throw new LogicException('Debía fallar.'))->getPrevious() ?? $exception;
-
-    expect($detect('causedByLostConnection', $error))->toBe($lost)
-        ->and($detect('causedByConcurrencyError', $error))->toBe(! $lost)
-        ->and($error->getMessage())->not->toContain('detalle');
-})->with([
-    'conexión perdida' => ['MySQL server has gone away: detalle', true],
-    'bloqueo' => ['Lock wait timeout exceeded; try restarting transaction: detalle', false],
-]);
-
-it('un valor repetido se reconoce sin incluirlo en el error', function (): void {
-    $row = ['uuid' => PRIVATE_EMAIL, 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
+it('un valor repetido se reconoce sin incluirlo en el error', function (string $value): void {
+    $row = ['uuid' => $value, 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
     DB::table('failed_jobs')->insert($row);
 
     $exception = failureOf(fn () => DB::table('failed_jobs')->insert($row));
 
-    expect($exception)->toBeInstanceOf(UniqueConstraintViolationException::class);
-    expectWithoutPrivateData((string) $exception);
+    expect($exception)->toBeInstanceOf(UniqueConstraintViolationException::class)
+        ->and($exception->getCode())->toBe('23000')
+        ->and($exception->getSql())->toBe('insert');
+    expectWithoutPrivateData(contentsOf($exception));
+})->with([
+    'simple' => [PRIVATE_EMAIL],
+    // Laravel los leería en el mensaje como un bloqueo, una conexión perdida o el nombre de un índice.
+    'parecido a un bloqueo' => ['database is locked '.PRIVATE_EMAIL],
+    'parecido a una conexión perdida' => ['Lost connection '.PRIVATE_EMAIL],
+    'parecido a un índice' => ["x' for key 'persona'"],
+]);
+
+/** Conexión sin transacción abierta: dentro de una, Laravel no reconecta. */
+function isolatedConnection(): SqliteConnection
+{
+    config()->set('database.connections.aislada', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+    $connection = DB::connection('aislada');
+
+    return $connection instanceof SqliteConnection ? $connection : throw new LogicException('Se esperaba la conexión de SENTINEL.');
+}
+
+/** Falla la primera vez con el error indicado y después responde. */
+function failOnce(string $message): Closure
+{
+    $attempts = 0;
+
+    return function () use (&$attempts, $message): string {
+        return $attempts++ === 0 ? throw new PDOException($message.': '.PRIVATE_EMAIL) : 'correcto';
+    };
+}
+
+it('reconecta y repite la consulta si se perdió la conexión', function (): void {
+    $connection = isolatedConnection();
+    $before = $connection->getPdo();
+    $run = new ReflectionMethod($connection, 'run');
+
+    expect($run->invoke($connection, 'select 1', [], failOnce('MySQL server has gone away')))->toBe('correcto')
+        ->and($connection->getPdo())->not->toBe($before);
+});
+
+it('repite la transacción si hubo un bloqueo', function (string $message): void {
+    $connection = isolatedConnection();
+    $run = new ReflectionMethod($connection, 'run');
+    $query = failOnce($message);
+
+    expect($connection->transaction(fn (): mixed => $run->invoke($connection, 'select 1', [], $query), attempts: 2))->toBe('correcto');
+})->with(['Lock wait timeout exceeded; try restarting transaction', 'Deadlock found when trying to get lock']);
+
+it('no repite otros errores', function (): void {
+    $connection = isolatedConnection();
+    $run = new ReflectionMethod($connection, 'run');
+    $query = failOnce('Otro error');
+
+    $exception = failureOf(fn () => $connection->transaction(fn (): mixed => $run->invoke($connection, 'select 1', [], $query), attempts: 2));
+
+    expectWithoutPrivateData(contentsOf($exception));
+});
+
+it('conserva el estado SQL como código, que Laravel usa para reintentar', function (): void {
+    $connection = isolatedConnection();
+    $error = new PDOException(PRIVATE_EMAIL);
+    (new ReflectionProperty(Exception::class, 'code'))->setValue($error, '40001');
+
+    $exception = failureOf(fn () => (new ReflectionMethod($connection, 'run'))->invoke($connection, 'update t', [], fn () => throw $error));
+
+    expect($exception->getCode())->toBe('40001')->and($exception->getPrevious()?->getCode())->toBe('40001');
+    expectWithoutPrivateData(contentsOf($exception));
 });
