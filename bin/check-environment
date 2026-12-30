@@ -18,6 +18,11 @@ equal 'MariaDB 12.3.4' "$(sql 'select substring_index(version(), "-", 1)')" 12.3
 equal 'Redis 8.12.2' "$(docker compose exec -T redis redis-server --version | sed -E 's/.* v=([0-9.]+).*/\1/')" 8.12.2
 [ "$(api id -u)" != 0 ] && ok 'la API no se ejecuta como root' || fail 'la API se ejecuta como root'
 
+equal 'la API está viva' "$(curl -s "$url/api/v1/health")" '{"data":{"status":"ok"},"meta":{}}'
+limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
+equal 'el proxy limita la ruta de estado' "$limited" '200 429 '
+limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health/" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
+case "$limited" in *429*) ok 'el límite también se aplica con una barra final' ;; *) fail "el límite no se aplica con una barra final: $limited" ;; esac
 equal 'la API responde a través del proxy' "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url/api/v1/no-existe")" '404 application/json'
 equal 'el proxy no expone archivos de la API' "$(curl -s "$url/composer.json" "$url/index.php" | grep -c 'overdevop/sentinel-be\|<?php' || true)" 0
 
@@ -39,6 +44,12 @@ docker compose stop worker >/dev/null 2>&1
 equal 'el worker se detiene sin forzarlo' "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq worker)")" 0
 wait "$probe" && ok 'al detener el worker, el job en curso termina' || fail 'al detener el worker, el job en curso se pierde'
 docker compose up --detach --wait worker >/dev/null 2>&1
+
+docker compose stop redis >/dev/null 2>&1
+sleep 2
+equal 'sin Redis, la API sigue viva' "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/health")" 200
+if api php artisan sentinel:check-dependencies >/dev/null 2>&1; then fail 'la comprobación interna no detecta la caída de Redis'; else ok 'la comprobación interna detecta la caída de Redis'; fi
+docker compose up --detach --wait >/dev/null 2>&1
 
 suffix="$RANDOM$RANDOM"
 table="comprobacion_$suffix"

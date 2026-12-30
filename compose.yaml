@@ -46,6 +46,14 @@ services:
       target: development
       args:
         APP_UID: ${APP_UID:-1000}
+    healthcheck:
+      # PHP-FPM acepta conexiones y sus dependencias responden.
+      test: ['CMD-SHELL', "php -r \"exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);\" && php artisan sentinel:check-dependencies"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+      retries: 5
 
   # Procesa las colas. Al detenerse espera a que termine el job en curso.
   worker:

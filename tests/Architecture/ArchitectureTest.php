@@ -32,6 +32,8 @@ it('impide que un módulo use clases internas de otro', function (): void {
 // Una excepción se añade aquí de forma explícita, con su prueba de aislamiento (docs/adr/0003).
 it('impide omitir el filtro por organización', function (): void {
     expect(ScopeBypass::in(dirname(__DIR__, 2).'/app'))->toBe([
+        // Solo ejecuta "select 1".
+        'Console/Commands/CheckDependencies.php usa DB::select',
         // La propia protección.
         'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
