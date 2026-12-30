@@ -21,7 +21,7 @@ Agrega una entrada en `isolatedEndpoints()`:
 - **Dirección:** usa `{id}` para el registro. Sin `{id}`, un `GET` se trata como una lista.
 - **Registro:** el closure se ejecuta en la organización indicada y devuelve un modelo nuevo en cada llamada, con textos distintos y de al menos 8 caracteres. Con ellos se detecta si la respuesta contiene datos ajenos.
 - **Cuerpo:** en una escritura, indica en `body` datos válidos.
-- **Proyectos:** usa `perProject: true` si los datos pertenecen a un proyecto. La suite sustituye `ProjectAccess` por uno que solo asigna un proyecto.
+- **Proyectos:** usa `perProject: true` si los datos pertenecen a un proyecto. Escribe `{project}` donde vaya su identificador, en la dirección o en el cuerpo; es obligatorio al crear. La suite sustituye `ProjectAccess` por uno que solo asigna un proyecto.
 
 ### Qué comprueba
 
@@ -32,7 +32,7 @@ Agrega una entrada en `isolatedEndpoints()`:
 | Encabezado de una organización ajena, inexistente o inactiva, o membresía inactiva | 403 `ORGANIZATION_ACCESS_DENIED`, igual en todos los casos |
 | Rol sin el permiso | 403 `FORBIDDEN` |
 | Registro de otra organización, aunque la persona también pertenezca a ella | 404, igual que si no existe |
-| Registro de un proyecto sin asignar | 404, igual que si no existe |
+| Registro de un proyecto sin asignar, o creación en él | 404, igual que si no existe |
 | `organizationId` u `organization_id` en la solicitud | Sin efecto |
 | Acceso legítimo | 2xx, y la lista incluye el registro propio |
 

@@ -109,3 +109,33 @@ it('comprueba también el acceso entre proyectos', function (): void {
         ->and(problemsOf('GET', 'sin-proyecto/{id}', perProject: true))->toContain('muestra datos de un proyecto sin asignar')
         ->and(problemsOf('GET', 'sin-proyecto/{id}'))->toBe([]);
 });
+
+it('comprueba que no se pueda crear ni listar en un proyecto sin asignar', function (string $method, string $uri, array $body): void {
+    $run = function (Request $request, bool $checked): mixed {
+        $project = $request->route('project') ?? $request->input('projectId');
+        $project = is_string($project) ? $project : '';
+
+        if ($checked) {
+            app(AccessPolicy::class)->authorizeInProject(Permission::MemberManage, $project);
+        }
+
+        return $request->isMethod('GET')
+            ? OrganizationNote::query()->where('text', 'like', $project.'/%')->get()
+            : OrganizationNote::query()->create(['text' => $project.'/nota nueva']);
+    };
+    noteRoute($method, "aislado/{$uri}", fn (Request $request) => $run($request, true));
+    noteRoute($method, "sin-comprobar/{$uri}", fn (Request $request) => $run($request, false));
+    /** @var array<string, string> $body */
+    $probe = fn (string $prefix): array => IsolationProbe::problems($method, "/api/v1/{$prefix}/{$uri}", Permission::MemberManage, noteOfProject(...), $body, perProject: true);
+
+    expect($probe('aislado'))->toBe([])
+        ->and($probe('sin-comprobar'))->toContain($method === 'GET' ? 'muestra datos de un proyecto sin asignar' : 'un acceso a un proyecto sin asignar modifica datos');
+})->with([
+    'crear, con el proyecto en la dirección' => ['POST', '{project}/notas', []],
+    'crear, con el proyecto en el cuerpo' => ['POST', 'notas', ['projectId' => '{project}']],
+    'listar' => ['GET', '{project}/notas', []],
+]);
+
+it('exige indicar el proyecto al comprobar una creación', function (): void {
+    problemsOf('POST', 'notas', perProject: true);
+})->throws(LogicException::class, '{project}');

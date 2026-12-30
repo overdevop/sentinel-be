@@ -37,8 +37,13 @@ final class IsolationProbe
 
     private readonly bool $listing;
 
+    private readonly bool $targetsProject;
+
+    /** Proyecto al que se dirigen las solicitudes. */
+    private string $project = self::UNKNOWN;
+
     /**
-     * @param  string  $uri  Usa {id} si la ruta identifica un registro
+     * @param  string  $uri  Usa {id} para el registro y {project} para el proyecto. {project} también se admite en el cuerpo
      * @param  Closure(string $organizationId, string $projectId): Model  $create  Crea un registro en esa organización y proyecto
      * @param  array<string, mixed>  $body
      */
@@ -49,6 +54,7 @@ final class IsolationProbe
         private readonly Closure $create,
         private readonly array $body,
     ) {
+        $this->targetsProject = str_contains($uri.json_encode($body), '{project}');
         $this->listing = $method === 'GET' && ! str_contains($uri, '{id}');
     }
 
@@ -68,6 +74,10 @@ final class IsolationProbe
 
     private function run(bool $perProject): void
     {
+        if ($perProject && ! $this->targetsProject && ! $this->listing && ! str_contains($this->uri, '{id}')) {
+            throw new LogicException('Indica con {project} el proyecto en el que se crea el registro.');
+        }
+
         $role = array_find(Role::cases(), fn (Role $role): bool => $role->allows($this->permission));
 
         if ($role === null) {
@@ -78,6 +88,7 @@ final class IsolationProbe
 
         [$a, $b] = [Organization::factory()->create(), Organization::factory()->create()];
         [$assigned, $unassigned] = [self::id(), self::id()];
+        $this->project = $assigned;
         app()->instance(ProjectAccess::class, self::only($assigned));
         $own = $this->record($a, $assigned);
         $foreign = $this->record($b, $assigned);
@@ -97,8 +108,16 @@ final class IsolationProbe
 
         if ($perProject) {
             $hidden = $this->record($a, $unassigned);
-            $row = fn (): array => array_intersect_key($this->rows($own, $a), [$hidden->getKey() => true]);
-            $this->unchanged($row, 'un acceso a un proyecto sin asignar', fn () => $this->hides($hidden, $own, $this->browser($member), $a, 'un proyecto sin asignar'));
+            $this->project = $unassigned;
+            $this->unchanged(fn (): array => $this->rows($own, $a), 'un acceso a un proyecto sin asignar', function () use ($hidden, $own, $member, $a): void {
+                $browser = $this->browser($member);
+                $this->hides($hidden, $own, $browser, $a, 'un proyecto sin asignar');
+
+                if ($this->targetsProject) {
+                    $this->expectError($this->send($browser, $a->id, $hidden), 404, 'NOT_FOUND', 'en un proyecto sin asignar');
+                }
+            });
+            $this->project = $assigned;
         }
 
         // Al final, porque puede eliminar el registro. Sin este control, un endpoint que siempre falla parecería aislado.
@@ -168,9 +187,13 @@ final class IsolationProbe
      */
     private function send(Browser $browser, ?string $organizationId, ?Model $record, array $data = []): TestResponse
     {
-        $uri = str_replace('{id}', $record === null ? self::UNKNOWN : self::key($record), $this->uri);
+        $uri = str_replace(['{id}', '{project}'], [$record === null ? self::UNKNOWN : self::key($record), $this->project], $this->uri);
+        $body = $this->body;
+        array_walk_recursive($body, function (mixed &$value): void {
+            $value = $value === '{project}' ? $this->project : $value;
+        });
 
-        return $browser->request($this->method, $uri, [...$this->body, ...$data], $organizationId === null ? [] : ['X-Organization-Id' => $organizationId]);
+        return $browser->request($this->method, $uri, [...$body, ...$data], $organizationId === null ? [] : ['X-Organization-Id' => $organizationId]);
     }
 
     /** @param Closure(): mixed $attempt */
