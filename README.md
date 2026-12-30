@@ -80,6 +80,23 @@ composer test:integration
 docker compose -f compose.testing.yaml down
 ```
 
+### Primer administrador
+
+Una instalación nueva no tiene cuentas ni credenciales predeterminadas. Crea el primer administrador de plataforma desde la consola, que pide el nombre, el correo y la contraseña sin mostrarla:
+
+```bash
+docker compose exec api php artisan sentinel:create-platform-admin
+```
+
+En un despliegue automatizado, la contraseña se lee de un archivo de secreto con `--password-file=/run/secrets/admin` o de la entrada estándar con `--password-file=-`, nunca de un argumento:
+
+```bash
+docker compose exec -T api php artisan sentinel:create-platform-admin \
+  --name='Nombre' --email=persona@example.com --password-file=- < archivo-con-la-contraseña
+```
+
+La contraseña debe tener entre 15 y 128 caracteres y no figurar entre las más comunes. El comando se niega a ejecutarse si ya existe un administrador de plataforma, y la creación queda auditada.
+
 ### Sesión
 
 El navegador se autentica con una cookie, no con un token ([ADR 0002](docs/adr/0002-sesion-web-mismo-origen.md)). En producción:
