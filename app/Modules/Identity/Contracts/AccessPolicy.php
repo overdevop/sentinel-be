@@ -21,9 +21,11 @@ final readonly class AccessPolicy
         private ProjectAccess $projects,
     ) {}
 
+    /** Sin una organización activa se deniega: un permiso solo existe dentro de una. */
     public function allows(Permission $permission): bool
     {
-        return $this->membership->roleIn($this->organization->id())?->allows($permission) ?? false;
+        return $this->organization->isDefined()
+            && $this->membership->roleIn($this->organization->id())?->allows($permission) === true;
     }
 
     /** @throws ApiException 403 si el rol no concede el permiso */
