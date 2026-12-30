@@ -41,6 +41,7 @@ Una consulta que no esté limitada a la organización no se ejecuta, tampoco con
 - `insert` acepta varias filas si todas indican la organización actual y tienen las mismas columnas.
 - `update`, `delete`, `forceDelete` e `increment` masivos solo afectan a la organización actual.
 - `upsert`, `updateOrInsert`, `insertUsing`, `updateFrom`, `truncate` y `fromQuery` se rechazan, porque no se puede comprobar cada registro.
+- Una consulta solo se puede ampliar y ejecutar en la organización en la que se creó.
 - Los `join` se rechazan, también al leer, porque el filtro no limita la otra tabla. Esto incluye `belongsToMany` y las relaciones `through`.
 - Una subconsulta, `union` o `whereHas` solo se admite si parte de otro modelo con `BelongsToOrganization`. Se rechazan los closures sobre una tabla y las relaciones con modelos sin filtro, como `User`. Cargarlas con `with()` sí funciona.
 
