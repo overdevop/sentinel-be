@@ -9,6 +9,7 @@ on:
       - compose.yaml
       - docker/**
       - bin/setup
+      - bin/check-environment
       - .env.example
       - composer.lock
       - .github/workflows/entorno.yml

@@ -6,33 +6,36 @@ namespace App\Modules\Identity\Contracts;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use LogicException;
 
 /**
  * Limita un modelo a la organización actual. Lo usa toda tabla con organization_id.
  *
- * Sin contexto, cualquier consulta o escritura lanza un error. No cubre las consultas SQL directas ni las
- * escrituras masivas (insert, upsert), que deben indicar la organización y probar su aislamiento.
+ * Sin contexto, cualquier consulta o escritura lanza un error. OrganizationQuery comprueba cada operación justo antes de
+ * ejecutarla, también las masivas. No cubre las consultas SQL directas, por ejemplo con DB::table().
  *
  * @phpstan-require-extends Model
  */
 trait BelongsToOrganization
 {
     /**
-     * Toda consulta del modelo empieza aquí, incluidas las que Laravel crea sin filtros globales para guardar, recargar
-     * o restaurar. Por eso el filtro no se registra con addGlobalScope().
-     *
-     * @param  \Illuminate\Database\Query\Builder  $query
-     * @return Builder<*>
+     * @param  QueryBuilder  $query
+     * @return OrganizationBuilder<*>
      */
-    public function newEloquentBuilder($query): Builder
+    public function newEloquentBuilder($query): OrganizationBuilder
     {
-        return parent::newEloquentBuilder($query)->withGlobalScope('organization', function (Builder $query): void {
-            $query->where($query->qualifyColumn('organization_id'), app(OrganizationContext::class)->id());
-        });
+        return new OrganizationBuilder($query);
     }
 
-    /** Un modelo en cola se recarga sin el filtro. El job debe recibir su identificador y buscarlo. */
+    protected function newBaseQueryBuilder(): OrganizationQuery
+    {
+        $connection = $this->getConnection();
+
+        return new OrganizationQuery($connection, $connection->getQueryGrammar(), $connection->getPostProcessor());
+    }
+
+    /** Un modelo en cola se recargaría sin su contexto. El job debe recibir su identificador y buscarlo. */
     public function getQueueableId(): never
     {
         throw new LogicException('Envía al job el identificador, no el modelo '.static::class.'.');
