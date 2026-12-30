@@ -45,6 +45,8 @@ El comando crea `.env` con una contraseña aleatoria, construye la imagen, insta
 | nginx, única entrada | `127.0.0.1:8080` |
 | API, MariaDB y Redis | Ninguno: solo red interna |
 
+El frontend se levanta desde [sentinel-fe](https://github.com/overdevop/sentinel-fe) y se abre en la misma dirección. Mientras no esté disponible, el proxy responde 503.
+
 ```bash
 docker compose up -d --wait            # iniciar
 docker compose stop                    # detener
