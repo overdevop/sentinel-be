@@ -12,6 +12,7 @@ use App\Modules\Identity\Models\PlatformAdministrator;
 use App\Modules\Identity\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 final readonly class CreateFirstPlatformAdministrator
 {
@@ -33,7 +34,8 @@ final readonly class CreateFirstPlatformAdministrator
             }
 
             $user = new User(['name' => $name, 'email' => $email]);
-            $user->password = $password;
+            // El modelo guardaría tal cual una contraseña que ya tuviera forma de hash.
+            $user->password = Hash::make($password);
             $user->save();
             (new PlatformAdministrator)->user()->associate($user)->save();
             $this->audit->record(new AuditEvent(AuditActor::console(), AuditAction::PlatformAdministratorCreated, null, $user->id));

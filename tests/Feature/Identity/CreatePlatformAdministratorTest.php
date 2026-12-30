@@ -11,6 +11,7 @@ use App\Modules\Identity\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\PendingCommand;
 use Tests\Support\Browser;
 
@@ -85,6 +86,14 @@ it('conserva los espacios del principio y del final', function (): void {
     expect($code)->toBe(0);
     (new Browser)->login('plataforma@example.com', VALID_PASSWORD)->assertUnprocessable();
     (new Browser)->login('plataforma@example.com', '  '.VALID_PASSWORD.'  ')->assertNoContent();
+});
+
+it('cifra también una contraseña con forma de hash', function (): void {
+    $password = Hash::make('otra');
+
+    expect(createAdministrator($password)[0])->toBe(0);
+    (new Browser)->login('plataforma@example.com', 'otra')->assertUnprocessable();
+    (new Browser)->login('plataforma@example.com', $password)->assertNoContent();
 });
 
 it('pide los datos y la contraseña dos veces si no se indican', function (): void {
