@@ -20,7 +20,7 @@ final class SessionController
 
         // Descarta los datos de una sesión anterior, que podría ser de otra persona. El login cambia el identificador.
         $request->session()->invalidate();
-        LimitSessionDuration::start($request->session());
+        LimitSessionDuration::start($request->session(), $user);
         Auth::guard('web')->login($user);
 
         return response()->noContent();

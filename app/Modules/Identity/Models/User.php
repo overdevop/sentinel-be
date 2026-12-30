@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
  * @property string $email
  * @property Status $status
  * @property string|null $password Hash. Es null hasta que se activa la cuenta.
+ * @property int $session_version Una sesión solo es válida si se inició con la versión actual.
  */
 #[UseFactory(UserFactory::class)]
 final class User extends Model implements AuthenticatableContract
@@ -30,11 +31,21 @@ final class User extends Model implements AuthenticatableContract
     /** @use HasFactory<UserFactory> */
     use Authenticatable, HasFactory, HasUlids;
 
-    protected $attributes = ['status' => Status::Active->value];
+    protected $attributes = ['status' => Status::Active->value, 'session_version' => 0];
 
     protected $fillable = ['name', 'email'];
 
-    protected $hidden = ['password'];
+    protected $hidden = ['password', 'session_version'];
+
+    protected static function booted(): void
+    {
+        // Sin esto, una sesión anterior volvería a funcionar al reactivar la cuenta.
+        self::updating(function (self $user): void {
+            if ($user->isDirty('status') && $user->status === Status::Inactive) {
+                $user->session_version++;
+            }
+        });
+    }
 
     /** Sin columna: no existe la opción "recordarme" (docs/adr/0002). */
     public function getRememberTokenName(): string
@@ -56,7 +67,7 @@ final class User extends Model implements AuthenticatableContract
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['status' => Status::class, 'password' => 'hashed'];
+        return ['status' => Status::class, 'password' => 'hashed', 'session_version' => 'integer'];
     }
 
     /**
