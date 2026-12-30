@@ -1,16 +1,18 @@
 # Informe de cierre del Sprint 0A
 
-> [!IMPORTANT]
-> **Informe provisional.** La integración se validó con `main` de `sentinel-be` (`9dff9b7`) y la rama de [sentinel-fe#41](https://github.com/overdevop/sentinel-fe/pull/41) (`8dbad88`). Falta repetirla cuando ese pull request esté fusionado.
-
-Fecha: 2026-12-30.
+Validación realizada el 2026-12-30 sobre `main` de ambos repositorios: `sentinel-be` en `9dff9b7` y `sentinel-fe` en `52b20e5`.
 
 ## Recomendación
 
 | Decisión | Recomendación |
 |---|---|
-| Iniciar el Sprint 0B | **Go**, cuando se repita la validación sobre `main` de ambos repositorios |
-| Usar SENTINEL con información real | **No-Go**, hasta resolver los requisitos de la sección [Riesgos](#riesgos-y-deuda-técnica) |
+| Iniciar el Sprint 0B | **Go**: los objetivos del Sprint 0A se cumplen y no hay fallos conocidos que lo impidan |
+| Usar SENTINEL con información real | **No-Go**, hasta cumplir los dos requisitos obligatorios |
+
+Requisitos obligatorios antes de usar información real:
+
+1. Separar los privilegios de base de datos de las migraciones y de la aplicación (#97).
+2. Documentar y probar la recuperación del administrador de plataforma (#22).
 
 La decisión final corresponde al propietario del proyecto.
 
@@ -22,25 +24,24 @@ La decisión final corresponde al propietario del proyecto.
 | Entorno local reproducible | Cumplido | Instalación desde clones nuevos y workflow Entorno |
 | Integración continua | Cumplido | Check Calidad obligatorio en ambos repositorios |
 | Contrato de API compartido | Cumplido | OpenAPI, fixtures y tipos generados |
-| Inicio y cierre de sesión | Cumplido en el backend. Interfaz por validar sobre `main` | Recorrido en navegador |
+| Inicio y cierre de sesión | Cumplido | Recorrido en navegador |
 | Organizaciones, membresías y permisos | Cumplido | Pruebas de autorización y suite de aislamiento |
 | Primer administrador seguro | Cumplido | `sentinel:create-platform-admin` |
 | Auditoría mínima | Cumplido | Inicio, cierre e intento fallido de sesión, y creación del administrador |
 | `/health` y `/me` | Cumplido | Pruebas de contrato |
-| Layout y selector de organización | Layout cumplido. Selector por validar sobre `main` | Recorrido en navegador |
+| Layout y selector de organización | Cumplido | Recorrido en navegador |
 
 ## Issues
 
 | Repositorio | Completados | Pendientes |
 |---|---|---|
 | sentinel-be | 21 | 1: #70 |
-| sentinel-fe | 6 | 3: #6, #7 y #8 |
-| **Total** | **27 (80 Story Points)** | **4 (15 Story Points)** |
+| sentinel-fe | 9 | Ninguno |
+| **Total** | **30 (93 Story Points)** | **1 (2 Story Points)** |
 
 - **Completados en sentinel-be:** #8 a #19, #21, #55 a #58, #61, #62, #69 y #92.
-- **Completados en sentinel-fe:** #1 a #5 y #29.
-- **#6, #7 y #8 de sentinel-fe:** su código está fusionado. Solo falta la validación sobre `main`.
-- **#70:** esta validación. Falta también la aprobación del propietario.
+- **Completados en sentinel-fe:** #1 a #8 y #29.
+- **#70:** esta validación. Solo faltan la revisión de este informe y la aprobación del propietario.
 
 ## Pruebas
 
@@ -53,10 +54,11 @@ La decisión final corresponde al propietario del proyecto.
 | CI de `main` en ambos repositorios | En verde |
 | `bin/check-environment` | 25 de 25 |
 | Recorrido en navegador con la API real | 27 de 27 |
+| [Guía de demo](../guides/demo.md) | Todos sus pasos comprobados |
 | `composer audit` y `npm audit --omit=dev` | Sin vulnerabilidades conocidas |
 | Búsqueda de credenciales en el historial de Git | Ninguna encontrada |
 
-Los totales del backend incluyen las 5 pruebas de contrato que se añaden con este informe.
+Los totales del backend incluyen las 5 pruebas de contrato que se añaden con este informe. Sin ellas, `main` aprueba 597 y 559.
 
 ### Recorrido en navegador
 
@@ -114,7 +116,7 @@ Para comprobarla con datos ficticios, desde `sentinel-be`:
 docker compose exec api php artisan db:seed
 ```
 
-Inicia sesión como `ambas@example.com`, con la contraseña que muestra el comando, y cambia de organización.
+Inicia sesión como `ambas@example.com`, con la contraseña que muestra el comando. La [guía de demo](../guides/demo.md) explica el recorrido completo.
 
 Para ejecutar las pruebas:
 
@@ -130,9 +132,6 @@ Las pruebas con MariaDB y Redis se explican en el [README](../../README.md#desar
 
 Para eliminar la instalación **y sus datos**, ejecuta `docker compose down --volumes` en `sentinel-fe` y después en `sentinel-be`.
 
-## Antes de iniciar el Sprint 0B
+## Siguiente paso
 
-1. Fusionar sentinel-fe#41.
-2. Repetir la instalación y el recorrido con `main` de ambos repositorios, y actualizar este informe.
-3. Cerrar #6, #7 y #8 de sentinel-fe si cumplen sus criterios.
-4. Obtener la aprobación del propietario.
+El Sprint 0B no se inicia sin la aprobación del propietario. Al aprobarlo y fusionar este informe, se cierra #70 y termina el Sprint 0A.
