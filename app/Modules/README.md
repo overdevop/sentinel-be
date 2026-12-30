@@ -37,7 +37,13 @@ El aislamiento sigue el [ADR 0003](../../docs/adr/0003-aislamiento-por-organizac
 4. Los datos de un proyecto se autorizan, además, con `AccessPolicy::authorizeInProject()`, y los logs y diffs con `authorizeSensitive()`.
 5. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
 
-Las consultas SQL directas, las reglas de validación `exists` y `unique`, y las escrituras masivas (`insert`, `upsert`, `update` sobre una consulta) no están cubiertas del todo: indica la organización y prueba su aislamiento.
+Una consulta que no esté limitada a la organización no se ejecuta, tampoco con `forceDelete()` o `withoutGlobalScopes()`:
+
+- `insert` acepta varias filas si todas indican la organización actual y tienen las mismas columnas.
+- `update`, `delete`, `forceDelete` e `increment` masivos solo afectan a la organización actual.
+- `upsert`, `updateOrInsert`, `insertUsing`, `updateFrom`, `truncate`, `fromQuery` y las escrituras con `join` se rechazan, porque no se puede comprobar cada registro.
+
+El SQL directo (`DB::table()`, `DB::select()`) y las reglas `exists` y `unique` no pasan por el filtro. Una prueba de arquitectura los rechaza en `app/`: cada excepción se añade allí de forma explícita, con su prueba de aislamiento. Al leer con un `join`, filtra también la otra tabla.
 
 `Membership` no usa el filtro porque sirve para decidir el acceso. Consúltala siempre por usuario o por organización.
 

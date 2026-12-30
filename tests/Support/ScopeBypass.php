@@ -7,15 +7,19 @@ namespace Tests\Support;
 use PhpToken;
 use Symfony\Component\Finder\Finder;
 
-/** Detecta código que omite el filtro por organización. */
+/** Detecta código que omite el filtro por organización o que consulta con SQL directo, donde el filtro no actúa. */
 final class ScopeBypass
 {
     private const array METHODS = [
         'withoutglobalscope', 'withoutglobalscopes', 'withoutglobalscopesexcept',
-        // newModelQuery() no está: ya incluye el filtro.
+        // OrganizationQuery ya impide ejecutarlas sin filtro. Aquí se avisa antes de llegar a ejecutarlas.
         'newquerywithoutscope', 'newquerywithoutscopes', 'newquerywithoutrelationships',
         'withoutevents', 'savequietly', 'createquietly', 'updatequietly', 'deletequietly', 'forcecreatequietly',
+        'fromquery', 'getconnection', 'resolveconnection',
     ];
+
+    /** De DB:: solo se admite lo que no consulta datos. */
+    private const array SAFE_DB = ['transaction', 'aftercommit', 'prohibitdestructivecommands'];
 
     /** @return list<string> */
     public static function in(string $path): array
@@ -34,11 +38,24 @@ final class ScopeBypass
     /** @return list<string> */
     public static function methods(string $code): array
     {
-        $names = array_filter(
-            PhpToken::tokenize($code),
-            fn (PhpToken $token): bool => $token->is(T_STRING) && in_array(strtolower($token->text), self::METHODS, true),
-        );
+        $tokens = array_values(array_filter(PhpToken::tokenize($code), fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        $found = [];
 
-        return array_values(array_map(fn (PhpToken $token): string => $token->text, $names));
+        foreach ($tokens as $index => $token) {
+            $name = strtolower($token->text);
+            $class = ($tokens[$index - 1] ?? null)?->is(T_DOUBLE_COLON) ? strtolower($tokens[$index - 2]->text ?? '') : '';
+
+            if ($token->is(T_STRING) && in_array($name, self::METHODS, true)) {
+                $found[] = $token->text;
+            } elseif (str_ends_with($class, 'db') && ! in_array($name, self::SAFE_DB, true) && ! $token->is(T_CLASS)) {
+                $found[] = 'DB::'.$token->text;
+            } elseif (str_ends_with($class, 'rule') && in_array($name, ['exists', 'unique'], true)) {
+                $found[] = 'Rule::'.$token->text;
+            } elseif ($token->is(T_CONSTANT_ENCAPSED_STRING) && preg_match('/\A[\'"](exists|unique):/i', $token->text, $match) === 1) {
+                $found[] = "la regla {$match[1]}";
+            }
+        }
+
+        return $found;
     }
 }

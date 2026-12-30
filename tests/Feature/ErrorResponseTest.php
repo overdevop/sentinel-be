@@ -122,9 +122,10 @@ it('permite localizar el error en el registro, sin los valores de la consulta', 
     unlink((string) $log);
 
     expect($content)->toContain((string) $id)
-        ->toContain('select * from no_existe where email = ?')
+        ->toContain('"operation":"select"')
         ->toContain('tests/Feature/ErrorResponseTest.php')
-        ->and($content)->not->toContain('persona@example.com');
+        ->and($content)->not->toContain('persona@example.com')
+        ->and($content)->not->toContain('no_existe');
 });
 
 it('no acepta un identificador de solicitud externo', function (): void {
