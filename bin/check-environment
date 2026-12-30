@@ -28,7 +28,10 @@ done
 equal 'el proxy solo escucha en este equipo' "$(docker compose port proxy 8080 | cut -d: -f1)" 127.0.0.1
 
 api php artisan sentinel:check-queue >/dev/null && ok 'el worker procesa un job' || fail 'el worker no procesa un job'
-equal 'el panel de Horizon no se publica' "$(curl -s -o /dev/null -w '%{http_code}' "$url/horizon")" 404
+# Se comprueba en la API: el proxy envía esa ruta al frontend.
+routes="$(api php artisan route:list --json)"
+[[ "$routes" == *'"uri"'* ]] && ok 'se pueden leer las rutas de la API' || fail 'no se pueden leer las rutas de la API'
+equal 'el panel de Horizon no se publica' "$(grep -c horizon <<<"$routes" || true)" 0
 api php artisan sentinel:check-queue --seconds=6 --wait=60 >/dev/null &
 probe=$!
 sleep 3
