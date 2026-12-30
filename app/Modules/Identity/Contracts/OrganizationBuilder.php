@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Contracts;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Consultas de un modelo de una organización.
@@ -37,6 +38,28 @@ final class OrganizationBuilder extends Builder
     public function forceDelete()
     {
         return $this->toBase()->delete();
+    }
+
+    /** Relaciones usadas como subconsulta: has(), whereHas(), withCount(), withExists(). */
+    protected function getRelationWithoutConstraints($relation)
+    {
+        $relation = parent::getRelationWithoutConstraints($relation);
+
+        if (! $relation->getQuery() instanceof self) {
+            throw UnsafeOrganizationQuery::subquery();
+        }
+
+        return $relation;
+    }
+
+    /** has() también recibe una relación ya creada, que no pasa por el método anterior. */
+    protected function addWhereCountQuery(QueryBuilder $query, $operator = '>=', $count = 1, $boolean = 'and')
+    {
+        if (! $query instanceof OrganizationQuery) {
+            throw UnsafeOrganizationQuery::subquery();
+        }
+
+        return parent::addWhereCountQuery($query, $operator, $count, $boolean);
     }
 
     /**
