@@ -92,19 +92,19 @@ final class IsolationProbe
         Membership::factory()->for($both->user)->for($b)->role($role)->create();
 
         foreach (['otra organización' => $member, 'otra organización propia' => $both] as $case => $user) {
-            $this->unchanged(fn (): array => $this->rows($own, $b), "un acceso a {$case}", fn () => $this->hides($foreign, $this->browser($user), $a, $case));
+            $this->unchanged(fn (): array => $this->rows($own, $b), "un acceso a {$case}", fn () => $this->hides($foreign, $own, $this->browser($user), $a, $case));
         }
 
         if ($perProject) {
             $hidden = $this->record($a, $unassigned);
             $row = fn (): array => array_intersect_key($this->rows($own, $a), [$hidden->getKey() => true]);
-            $this->unchanged($row, 'un acceso a un proyecto sin asignar', fn () => $this->hides($hidden, $this->browser($member), $a, 'un proyecto sin asignar'));
+            $this->unchanged($row, 'un acceso a un proyecto sin asignar', fn () => $this->hides($hidden, $own, $this->browser($member), $a, 'un proyecto sin asignar'));
         }
 
         // Al final, porque puede eliminar el registro. Sin este control, un endpoint que siempre falla parecería aislado.
         $response = $this->send($this->browser($member), $a->id, $own);
         $this->expect($response->isSuccessful(), "el acceso legítimo responde {$response->getStatusCode()}");
-        $this->expect(! $this->listing || self::mentions($response, $own), 'la lista no incluye el registro propio');
+        $this->expect(! $this->listing || self::mentions($response, $own, $foreign), 'la lista no incluye el registro propio');
     }
 
     private function rejectsWithoutAccess(Membership $member, Role $role, Organization $a, Organization $b, Model $own, Model $foreign): void
@@ -146,12 +146,12 @@ final class IsolationProbe
     }
 
     /** El registro no aparece ni se distingue de uno inexistente, tampoco si la solicitud indica otra organización. */
-    private function hides(Model $record, Browser $browser, Organization $active, string $case): void
+    private function hides(Model $record, Model $own, Browser $browser, Organization $active, string $case): void
     {
         $owner = $record->getAttribute('organization_id');
 
         foreach ([[], ['organizationId' => $owner], ['organization_id' => $owner]] as $data) {
-            $this->expect(! self::mentions($this->send($browser, $active->id, $record, $data), $record), "muestra datos de {$case}");
+            $this->expect(! self::mentions($this->send($browser, $active->id, $record, $data), $record, $own), "muestra datos de {$case}");
         }
 
         if (str_contains($this->uri, '{id}')) {
@@ -210,14 +210,15 @@ final class IsolationProbe
     }
 
     /**
-     * Busca los identificadores y textos del registro. Los cortos se ignoran, porque pueden coincidir por casualidad.
+     * Busca los identificadores y textos que distinguen un registro del otro. Los comunes, como el proyecto, no
+     * demuestran nada. Los cortos se ignoran, porque pueden coincidir por casualidad.
      *
      * @param  TestResponse<Response>  $response
      */
-    private static function mentions(TestResponse $response, Model $record): bool
+    private static function mentions(TestResponse $response, Model $record, Model $other): bool
     {
         $content = (string) $response->getContent();
-        $values = array_filter($record->getAttributes(), fn (mixed $value, string $name): bool => $name !== 'organization_id' && is_string($value) && strlen($value) >= 8, ARRAY_FILTER_USE_BOTH);
+        $values = array_filter($record->getAttributes(), fn (mixed $value, string $name): bool => $name !== 'organization_id' && is_string($value) && strlen($value) >= 8 && $value !== $other->getAttribute($name), ARRAY_FILTER_USE_BOTH);
 
         return array_any($values, fn (mixed $value): bool => str_contains($content, trim((string) json_encode($value), '"')));
     }

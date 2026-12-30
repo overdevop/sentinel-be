@@ -45,6 +45,16 @@ it('no encuentra problemas en un endpoint aislado', function (string $method, st
     'eliminar' => ['DELETE', 'notas/{id}', fn (string $id) => OrganizationNote::query()->findOrFail($id)->delete()],
 ]);
 
+it('no confunde con una fuga un valor común a ambos registros', function (): void {
+    $create = fn (): OrganizationNote => OrganizationNote::query()->create(['text' => 'texto compartido']);
+    $probe = fn (string $uri): array => IsolationProbe::problems('GET', "/api/v1/{$uri}", Permission::MemberManage, $create);
+    noteRoute('GET', 'notas', fn () => OrganizationNote::query()->get(['id', 'text']));
+    noteRoute('GET', 'todas', fn () => DB::table('organization_notes')->get(['id', 'text']));
+
+    expect($probe('notas'))->toBe([])
+        ->and($probe('todas'))->toContain('muestra datos de otra organización');
+});
+
 it('detecta un endpoint sin aislamiento', function (string $method, string $uri, Closure $action, string $problem): void {
     noteRoute($method, $uri, $action);
 
