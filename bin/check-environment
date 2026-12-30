@@ -21,6 +21,8 @@ equal 'Redis 8.12.2' "$(docker compose exec -T redis redis-server --version | se
 equal 'la API está viva' "$(curl -s "$url/api/v1/health")" '{"data":{"status":"ok"},"meta":{}}'
 limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
 equal 'el proxy limita la ruta de estado' "$limited" '200 429 '
+limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health/" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
+case "$limited" in *429*) ok 'el límite también se aplica con una barra final' ;; *) fail "el límite no se aplica con una barra final: $limited" ;; esac
 equal 'la API responde a través del proxy' "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url/api/v1/no-existe")" '404 application/json'
 equal 'el proxy no expone archivos de la API' "$(curl -s "$url/composer.json" "$url/index.php" | grep -c 'overdevop/sentinel-be\|<?php' || true)" 0
 
