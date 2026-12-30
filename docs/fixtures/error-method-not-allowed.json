@@ -1,0 +1,11 @@
+{
+  "summary": "405 METHOD_NOT_ALLOWED",
+  "value": {
+    "error": {
+      "code": "METHOD_NOT_ALLOWED",
+      "message": "El método no está permitido en esta ruta.",
+      "requestId": "req-ejemplo-0001",
+      "details": {}
+    }
+  }
+}

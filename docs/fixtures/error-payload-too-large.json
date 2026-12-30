@@ -1,0 +1,11 @@
+{
+  "summary": "413 PAYLOAD_TOO_LARGE",
+  "value": {
+    "error": {
+      "code": "PAYLOAD_TOO_LARGE",
+      "message": "La solicitud supera el tamaño permitido.",
+      "requestId": "req-ejemplo-0001",
+      "details": {}
+    }
+  }
+}
