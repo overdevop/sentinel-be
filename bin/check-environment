@@ -22,7 +22,7 @@ equal 'la API está viva' "$(curl -s "$url/api/v1/health")" '{"data":{"status":"
 limited="$(seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$url/api/v1/health" | sort | uniq -c | awk '{print $2}' | tr '\n' ' ')"
 equal 'el proxy limita la ruta de estado' "$limited" '200 429 '
 equal 'la API responde a través del proxy' "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url/api/v1/no-existe")" '404 application/json'
-equal 'el proxy no expone otros archivos' "$(curl -s -o /dev/null -w '%{http_code}' "$url/index.php")" 404
+equal 'el proxy no expone archivos de la API' "$(curl -s "$url/composer.json" "$url/index.php" | grep -c 'overdevop/sentinel-be\|<?php' || true)" 0
 
 for service in api db redis; do
   published="$(docker inspect --format '{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{.HostPort}} {{end}}{{end}}' "$(docker compose ps -q "$service")")"
