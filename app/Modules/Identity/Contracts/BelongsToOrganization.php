@@ -18,9 +18,16 @@ use LogicException;
  */
 trait BelongsToOrganization
 {
-    public static function bootBelongsToOrganization(): void
+    /**
+     * Toda consulta del modelo empieza aquí, incluidas las que Laravel crea sin filtros globales para guardar, recargar
+     * o restaurar. Por eso el filtro no se registra con addGlobalScope().
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return Builder<*>
+     */
+    public function newEloquentBuilder($query): Builder
     {
-        static::addGlobalScope('organization', function (Builder $query): void {
+        return parent::newEloquentBuilder($query)->withGlobalScope('organization', function (Builder $query): void {
             $query->where($query->qualifyColumn('organization_id'), app(OrganizationContext::class)->id());
         });
     }
@@ -31,25 +38,28 @@ trait BelongsToOrganization
         throw new LogicException('Envía al job el identificador, no el modelo '.static::class.'.');
     }
 
-    /**
-     * Toda creación pasa por aquí, también sin eventos.
-     *
-     * @param  Builder<static>  $query
-     */
+    /** @param  Builder<static>  $query */
     protected function performInsert(Builder $query): bool
     {
-        $current = app(OrganizationContext::class)->id();
-        $this->organization_id ??= $current;
-
-        if ($this->getAttributes()['organization_id'] !== $current) {
-            throw new CrossOrganizationAccess(static::class);
-        }
+        $this->assignCurrentOrganization();
 
         return parent::performInsert($query);
     }
 
     /**
-     * Toda modificación o eliminación de un modelo ya cargado pasa por aquí, y Laravel no aplica en ella el filtro.
+     * @param  Builder<static>  $query
+     * @param  array<int, string>|string|null  $uniqueBy
+     */
+    protected function performInsertOrIgnore(Builder $query, array|string|null $uniqueBy): bool
+    {
+        $this->assignCurrentOrganization();
+
+        return parent::performInsertOrIgnore($query, $uniqueBy);
+    }
+
+    /**
+     * Toda modificación o eliminación de un modelo ya cargado pasa por aquí, también sin eventos. El filtro bastaría para
+     * no afectar a otra organización, pero no avisaría.
      *
      * Si no se leyó organization_id se rechaza: no se puede saber de quién es el registro.
      *
@@ -66,6 +76,16 @@ trait BelongsToOrganization
 
         parent::setKeysForSaveQuery($query);
 
-        return $query->where($this->qualifyColumn('organization_id'), $current);
+        return $query;
+    }
+
+    private function assignCurrentOrganization(): void
+    {
+        $current = app(OrganizationContext::class)->id();
+        $this->organization_id ??= $current;
+
+        if ($this->getAttributes()['organization_id'] !== $current) {
+            throw new CrossOrganizationAccess(static::class);
+        }
     }
 }
