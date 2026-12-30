@@ -10,6 +10,7 @@ use App\Modules\Identity\Contracts\UnsafeOrganizationQuery;
 use App\Modules\Identity\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -203,6 +204,80 @@ it('rechaza una lectura que omite el filtro', function (Closure $read): void {
     'consulta ampliada' => [fn () => notes()->toBase()->orWhere('text', 'nota de B')->get()],
     'SQL directo' => [fn () => notes()->fromQuery('select * from organization_notes')],
     'otra tabla calculada' => [fn () => notes()->fromSub(DB::table('organization_notes'), 'n')->get()],
+]);
+
+/*
+ * La nota de B tiene la misma posición que la de A: cualquiera de estas lecturas la devolvería o revelaría que existe.
+ */
+dataset('lecturas de otras tablas', [
+    'join con la misma tabla' => [fn () => notes()->join('organization_notes as other', 'other.position', '=', 'organization_notes.position')->select('other.text')->get()],
+    'join con un closure' => [fn () => notes()->join('organization_notes as other', fn (JoinClause $join) => $join->on('other.position', '=', 'organization_notes.position'))->get()],
+    'leftJoin' => [fn () => notes()->leftJoin('organization_notes as other', 'other.position', '=', 'organization_notes.position')->get()],
+    'crossJoin' => [fn () => notes()->crossJoin('organization_notes as other')->get()],
+    'joinSub' => [fn () => notes()->joinSub(DB::table('organization_notes'), 'other', 'other.position', '=', 'organization_notes.position')->get()],
+    'joinSub con un modelo de la organización' => [fn () => notes()->joinSub(notes(), 'other', 'other.position', '=', 'organization_notes.position')->get()],
+    'joinLateral' => [fn () => notes()->joinLateral(DB::table('organization_notes'), 'other')->get()],
+    'join sobre la consulta limitada' => [fn () => notes()->toBase()->crossJoin('organization_notes as other')->get()],
+    'join y existencia' => [fn () => notes()->crossJoin('organization_notes as other')->exists()],
+    'join y conteo' => [fn () => notes()->crossJoin('organization_notes as other')->count()],
+    'join y cursor' => [fn () => notes()->crossJoin('organization_notes as other')->cursor()->all()],
+    'join y paginación' => [fn () => notes()->crossJoin('organization_notes as other')->paginate()],
+    'relación con tabla intermedia' => [fn () => notes()->sole()->throughOrganization()->get()],
+    'whereExists con un closure' => [fn () => notes()->whereExists(fn (QueryBuilder $query) => $query->from('organization_notes', 'other')->where('other.text', 'nota de B'))->get()],
+    'whereNotExists con un closure' => [fn () => notes()->whereNotExists(fn (QueryBuilder $query) => $query->from('organization_notes', 'other')->where('other.text', 'nota de B'))->get()],
+    'whereExists con otra consulta' => [fn () => notes()->whereExists(DB::table('organization_notes', 'other'))->get()],
+    'whereIn con un closure' => [fn () => notes()->whereIn('position', fn (QueryBuilder $query) => $query->select('position')->from('organization_notes', 'other'))->get()],
+    'whereIn con otra consulta' => [fn () => notes()->whereIn('position', DB::table('organization_notes', 'other')->select('position'))->get()],
+    'whereIn con un modelo sin filtro' => [fn () => notes()->whereIn('organization_id', Organization::query()->select('id'))->get()],
+    'where con un closure' => [fn () => notes()->where('position', '=', fn (QueryBuilder $query) => $query->selectRaw('max(position)')->from('organization_notes', 'other'))->get()],
+    'subconsulta como columna' => [fn () => notes()->where(fn (QueryBuilder $query) => $query->selectRaw('count(*)')->from('organization_notes', 'other'), '>', 1)->get()],
+    'dentro de un grupo' => [fn () => notes()->where(fn (Builder $query) => $query->whereExists(DB::table('organization_notes', 'other')))->get()],
+    'dentro de un grupo interno' => [fn () => notes()->whereNested(fn (QueryBuilder $query) => $query->whereIn('position', DB::table('organization_notes', 'other')->select('position')))->get()],
+    'dentro de un grupo de having' => [fn () => notes()->groupBy('id')->having(fn (QueryBuilder $query) => $query->whereExists(DB::table('organization_notes', 'other')))->get()],
+    'selectSub con un closure' => [fn () => notes()->selectSub(fn (QueryBuilder $query) => $query->selectRaw('max(text)')->from('organization_notes', 'other'), 'leaked')->get()],
+    'addSelect con un closure' => [fn () => notes()->addSelect(['leaked' => fn (QueryBuilder $query) => $query->selectRaw('max(text)')->from('organization_notes', 'other')])->get()],
+    'selectSub con SQL' => [fn () => notes()->selectSub('select max(text) from organization_notes', 'leaked')->get()],
+    'orderBy con otra consulta' => [fn () => notes()->orderBy(DB::table('organization_notes', 'other')->selectRaw('max(text)'))->get()],
+    'fromSub con un closure' => [fn () => notes()->fromSub(fn (QueryBuilder $query) => $query->from('organization_notes'), 'organization_notes')->get()],
+    'union con otra consulta' => [fn () => notes()->union(DB::table('organization_notes'))->get()],
+    'union con un closure' => [fn () => notes()->union(fn (QueryBuilder $query) => $query->from('organization_notes'))->get()],
+    'unionAll con el constructor interno' => [fn () => notes()->unionAll(notes()->getQuery())->get()],
+    'update con otra consulta' => [fn () => notes()->update(['text' => DB::table('organization_notes', 'other')->selectRaw('max(text)')])],
+    'subconsulta propia con un join' => [fn () => notes()->whereExists(notes()->crossJoin('organization_notes as other'))->get()],
+    'whereHas con un modelo sin filtro' => [fn () => notes()->whereHas('organization')->get()],
+    'has con conteo y un modelo sin filtro' => [fn () => notes()->has('organization', '>=', 2)->get()],
+    'has con una relación ya creada' => [fn () => notes()->has((new OrganizationNote)->organization(), '>=', 2)->get()],
+    'withCount con un modelo sin filtro' => [fn () => notes()->withCount('organization')->get()],
+    'withExists con un modelo sin filtro' => [fn () => notes()->withExists('organization')->get()],
+]);
+
+it('rechaza leer otras tablas con un join o una subconsulta', function (Closure $read): void {
+    $data = new TwoOrganizations;
+    $before = $data->rows();
+
+    expect(fn () => $data->inA($read))->toThrow(UnsafeOrganizationQuery::class)->and($data->rows())->toBe($before);
+})->with('lecturas de otras tablas');
+
+it('rechaza los join y las subconsultas sin organización', function (Closure $read): void {
+    new TwoOrganizations;
+
+    expect($read)->toThrow(LogicException::class);
+})->with('lecturas de otras tablas');
+
+it('limita también la subconsulta de otro modelo de la organización', function (Closure $read, mixed $expected): void {
+    $data = new TwoOrganizations;
+
+    expect($data->inA($read))->toBe($expected)->and($read)->toThrow(MissingOrganizationContext::class);
+})->with([
+    // Con B habría dos notas en la misma posición.
+    'whereHas' => [fn () => notes()->whereHas('samePosition', fn (Builder $query) => $query->where('text', 'nota de B'))->count(), 0],
+    'has con conteo' => [fn () => notes()->has('samePosition', '>=', 2)->count(), 0],
+    'withCount' => [fn () => notes()->withCount('samePosition')->get()->map(fn (OrganizationNote $note) => (int) $note->getAttribute('same_position_count'))->all(), [1]],
+    'withExists' => [fn () => notes()->withExists(['samePosition' => fn (Builder $query) => $query->where('text', 'nota de B')])->get()->map(fn (OrganizationNote $note) => $note->getAttribute('same_position_exists'))->all(), [false]],
+    'whereExists' => [fn () => notes()->whereExists(notes()->where('text', 'nota de B'))->count(), 0],
+    'whereIn' => [fn () => notes()->whereIn('position', notes()->select('position'))->pluck('text')->all(), ['nota de A']],
+    'relación cargada' => [fn () => notes()->with('samePosition')->sole()->samePosition->pluck('text')->all(), ['nota de A']],
+    'modelo sin filtro cargado' => [fn () => notes()->with('organization')->sole()->organization()->count(), 1],
 ]);
 
 it('no reutiliza una consulta preparada para otra organización', function (): void {

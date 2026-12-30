@@ -18,6 +18,13 @@ final class ScopeBypass
         'fromquery', 'getconnection', 'resolveconnection',
     ];
 
+    /** Llamadas que, desde cualquier modelo, añaden otra tabla o SQL en texto. */
+    private const array OTHER_TABLES = [
+        'join', 'joinwhere', 'joinsub', 'joinlateral', 'leftjoin', 'leftjoinwhere', 'leftjoinsub', 'leftjoinlateral',
+        'rightjoin', 'rightjoinwhere', 'rightjoinsub', 'crossjoin', 'crossjoinsub', 'straightjoin', 'straightjoinwhere', 'straightjoinsub',
+        'from', 'fromsub', 'fromraw', 'selectraw', 'selectexpression', 'whereraw', 'orwhereraw', 'havingraw', 'orhavingraw', 'orderbyraw', 'groupbyraw', 'rawvalue',
+    ];
+
     /** De DB:: solo se admite lo que no consulta datos. */
     private const array SAFE_DB = ['transaction', 'aftercommit', 'prohibitdestructivecommands'];
 
@@ -46,6 +53,8 @@ final class ScopeBypass
             $class = ($tokens[$index - 1] ?? null)?->is(T_DOUBLE_COLON) ? strtolower($tokens[$index - 2]->text ?? '') : '';
 
             if ($token->is(T_STRING) && in_array($name, self::METHODS, true)) {
+                $found[] = $token->text;
+            } elseif (($tokens[$index - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) && ($tokens[$index + 1]->text ?? '') === '(' && in_array($name, self::OTHER_TABLES, true)) {
                 $found[] = $token->text;
             } elseif (str_ends_with($class, 'db') && ! in_array($name, self::SAFE_DB, true) && ! $token->is(T_CLASS)) {
                 $found[] = 'DB::'.$token->text;
