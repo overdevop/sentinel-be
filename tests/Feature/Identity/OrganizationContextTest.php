@@ -13,6 +13,8 @@ use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -211,11 +213,43 @@ it('impide escribir en otra organización', function (Closure $operation): void 
     'eliminar sin eventos' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->deleteQuietly())],
     'incrementar' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->increment('position'))],
     'crear en otra sin eventos' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => (new OrganizationNote)->forceFill(['id' => strtolower((string) Str::ulid()), 'text' => 'x', 'organization_id' => $b->id])->saveQuietly())],
+    'crear en otra si no existe' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => (new OrganizationNote)->forceFill(['text' => 'x', 'organization_id' => $b->id])->saveOrIgnore())],
     'guardar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->fill(['text' => 'x'])->save())],
     'eliminar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->delete())],
     'incrementar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->increment('position'))],
     'asignar la organización que no se leyó' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->forceFill(['organization_id' => $b->id])->save())],
     'crear en otra' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => (new OrganizationNote)->forceFill(['text' => 'x', 'organization_id' => $b->id])->save())],
+]);
+
+it('no recarga un registro de otra organización ni sin organización', function (): void {
+    [$a, $b] = [Organization::factory()->create(), Organization::factory()->create()];
+    noteIn($a, 'privada');
+    $note = inOrganization($a, fn () => OrganizationNote::query()->select('id')->sole());
+
+    expect(inOrganization($b, fn () => $note->fresh()))->toBeNull()
+        ->and(fn () => inOrganization($b, fn () => $note->refresh()))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $note->fresh())->toThrow(MissingOrganizationContext::class)
+        ->and(fn () => $note->refresh())->toThrow(MissingOrganizationContext::class)
+        ->and($note->getAttributes())->toBe(['id' => $note->id])
+        ->and(inOrganization($a, fn () => $note->fresh()?->text))->toBe('privada')
+        ->and(inOrganization($a, fn () => $note->refresh()->text))->toBe('privada');
+});
+
+it('filtra también las consultas que Laravel crea sin filtros', function (Closure $read): void {
+    [$a, $b] = [Organization::factory()->create(), Organization::factory()->create()];
+    noteIn($a, 'privada');
+    $notes = inOrganization($a, fn () => OrganizationNote::query()->get());
+    $count = fn (): int => count($read($notes));
+
+    expect(inOrganization($a, $count))->toBe(1)
+        ->and(inOrganization($b, $count))->toBe(0)
+        ->and($count)->toThrow(MissingOrganizationContext::class);
+})->with([
+    'recargar una colección' => [fn (Collection $notes) => $notes->fresh()],
+    'consultar desde una colección' => [fn (Collection $notes) => $notes->toQuery()->get()],
+    'restaurar por identificador' => [fn (Collection $notes) => (new OrganizationNote)->newQueryForRestoration($notes->modelKeys())->get()],
+    'sin filtros globales' => [fn (Collection $notes) => (new OrganizationNote)->newQueryWithoutScopes()->get()],
+    'con una alternativa' => [fn (Collection $notes) => (new OrganizationNote)->newModelQuery()->where('text', 'x')->orWhere('text', 'privada')->get()],
 ]);
 
 it('exige haber leído la organización para escribir, también en la propia', function (): void {

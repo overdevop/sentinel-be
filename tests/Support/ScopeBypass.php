@@ -12,7 +12,8 @@ final class ScopeBypass
 {
     private const array METHODS = [
         'withoutglobalscope', 'withoutglobalscopes', 'withoutglobalscopesexcept',
-        'newmodelquery', 'newquerywithoutscope', 'newquerywithoutscopes', 'newquerywithoutrelationships',
+        // newModelQuery() no está: ya incluye el filtro.
+        'newquerywithoutscope', 'newquerywithoutscopes', 'newquerywithoutrelationships',
         'withoutevents', 'savequietly', 'createquietly', 'updatequietly', 'deletequietly', 'forcecreatequietly',
     ];
 
