@@ -21,9 +21,17 @@ it('impide que un módulo use clases internas de otro', function (): void {
     expect(ModuleBoundaries::violationsIn(dirname(__DIR__, 2).'/app/Modules'))->toBe([]);
 });
 
-// Cuando exista el módulo de administración de plataforma, su método explícito será la única excepción (docs/adr/0003).
+// Una excepción se añade aquí de forma explícita, con su prueba de aislamiento (docs/adr/0003).
 it('impide omitir el filtro por organización', function (): void {
-    expect(ScopeBypass::in(dirname(__DIR__, 2).'/app'))->toBe([])
+    expect(ScopeBypass::in(dirname(__DIR__, 2).'/app'))->toBe([
+        // Solo ejecuta "select 1".
+        'Console/Commands/CheckDependencies.php usa DB::select',
+        // La propia protección.
+        'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
+        'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
+    ])
         ->and(ScopeBypass::methods('<?php Nota::query()->withoutGlobalScopes()->get(); $nota->saveQuietly();'))
-        ->toBe(['withoutGlobalScopes', 'saveQuietly']);
+        ->toBe(['withoutGlobalScopes', 'saveQuietly'])
+        ->and(ScopeBypass::methods("<?php DB::transaction(fn () => DB::table('notas')->get()); ['id' => ['exists:notas,id', Rule::unique('notas')]];"))
+        ->toBe(['DB::table', 'la regla exists', 'Rule::unique']);
 });
