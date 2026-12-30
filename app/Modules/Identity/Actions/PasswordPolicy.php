@@ -24,6 +24,8 @@ final class PasswordPolicy
             // Un salto de línea o un carácter de control no se puede escribir después en el formulario.
             preg_match('/^\P{C}*$/uD', $password) !== 1 => 'La contraseña contiene caracteres no admitidos o más de una línea.',
             mb_strlen($password) < self::MIN || mb_strlen($password) > self::MAX => sprintf('La contraseña debe tener entre %d y %d caracteres.', self::MIN, self::MAX),
+            // El inicio de sesión la trata como vacía: la cuenta no podría entrar.
+            preg_match('/\S/u', $password) !== 1 => 'La contraseña no puede tener solo espacios.',
             in_array(hash('sha256', mb_strtolower($password)), $this->common(), true) => 'La contraseña es demasiado común.',
             default => null,
         };

@@ -79,6 +79,14 @@ it('crea el primer administrador, que puede iniciar sesión, y lo audita', funct
     (new Browser)->login('plataforma@example.com', VALID_PASSWORD)->assertNoContent();
 });
 
+it('conserva los espacios del principio y del final', function (): void {
+    [$code] = createAdministrator('  '.VALID_PASSWORD.'  ');
+
+    expect($code)->toBe(0);
+    (new Browser)->login('plataforma@example.com', VALID_PASSWORD)->assertUnprocessable();
+    (new Browser)->login('plataforma@example.com', '  '.VALID_PASSWORD.'  ')->assertNoContent();
+});
+
 it('pide los datos y la contraseña dos veces si no se indican', function (): void {
     interactiveCommand()
         ->expectsQuestion('Nombre', 'Persona Demo')
@@ -131,6 +139,8 @@ it('aplica la política de contraseñas sin mostrar la rechazada', function (str
     'vacía' => [''],
     '14 caracteres' => [str_repeat('ñ', 14)],
     '129 caracteres' => [str_repeat('ñ', 129)],
+    'solo espacios' => [str_repeat(' ', 20)],
+    'solo espacios de no separación' => [str_repeat("\u{A0}", 20)],
     'muy larga' => [str_repeat('x', 5000)],
     'común' => ['Californication'],
     'secuencia común' => ['123456789012345'],
