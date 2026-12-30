@@ -56,6 +56,8 @@ docker compose restart worker          # aplicar cambios de código en los jobs
 bin/check-environment                  # comprobar versiones, red, colas y persistencia
 ```
 
+Para trabajar con datos ficticios, ejecuta `docker compose exec api php artisan db:seed`. Crea dos organizaciones con todos los roles, una cuenta con acceso a ambas (`ambas@example.com`) y casos inactivos. La contraseña es aleatoria, cambia en cada ejecución y solo se muestra en la terminal. El comando se niega a ejecutarse si `APP_ENV` no es `local` o `testing`. Si una cuenta u organización que no creó él coincide con sus datos, o si una de sus cuentas administra la plataforma, falla sin cambiar nada.
+
 El worker procesa las colas con Horizon y el scheduler ejecuta las tareas de `routes/console.php`. El panel web de Horizon no se publica: consulta su estado con `docker compose exec worker php artisan horizon:status`.
 
 `docker compose down` conserva los datos. `docker compose down --volumes` los **borra**.
