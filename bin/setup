@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Prepara y levanta el entorno local. Se puede ejecutar más de una vez: no borra datos ni cambia tu .env.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if ! docker info >/dev/null 2>&1; then
+  echo 'Docker no está disponible. Ábrelo y vuelve a intentarlo.' >&2
+  exit 1
+fi
+
+if [ ! -f .env ]; then
+  password="$(LC_ALL=C od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  (
+    umask 077
+    sed "s/^DB_PASSWORD=$/DB_PASSWORD=${password}/" .env.example >.env
+    printf '\n# Usuario de los contenedores, igual al de este equipo.\nAPP_UID=%s\n' "$(id -u)" >>.env
+  )
+  echo 'Se creó .env con una contraseña aleatoria.'
+fi
+
+docker compose build api
+docker compose run --rm --no-deps api composer install --no-interaction --no-progress
+
+if grep -q '^APP_KEY=$' .env; then
+  docker compose run --rm --no-deps api php artisan key:generate --no-interaction
+fi
+
+docker compose run --rm api php artisan migrate --force --no-interaction
+docker compose up --detach --wait
+
+echo "SENTINEL está disponible en http://localhost:$(docker compose port proxy 8080 | cut -d: -f2)"

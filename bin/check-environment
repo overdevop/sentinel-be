@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Comprueba el entorno ya levantado con bin/setup: versiones, red, persistencia y repetición.
+# Reinicia los contenedores, pero no borra datos: solo crea y elimina su propia tabla y su propia clave.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ok() { echo "ok    $1"; }
+fail() { echo "FALLA $1" >&2; exit 1; }
+equal() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1: se esperaba '$3' y se obtuvo '$2'"; fi; }
+
+api() { docker compose exec -T api "$@"; }
+sql() { docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -N -u"$MARIADB_USER" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
+url="http://$(docker compose port proxy 8080)"
+
+equal 'PHP 8.5.14' "$(api php -r 'echo PHP_VERSION;')" 8.5.14
+equal 'PhpRedis 6.4.0' "$(api php -r 'echo phpversion("redis");')" 6.4.0
+equal 'MariaDB 12.3.4' "$(sql 'select substring_index(version(), "-", 1)')" 12.3.4
+equal 'Redis 8.12.2' "$(docker compose exec -T redis redis-server --version | sed -E 's/.* v=([0-9.]+).*/\1/')" 8.12.2
+[ "$(api id -u)" != 0 ] && ok 'la API no se ejecuta como root' || fail 'la API se ejecuta como root'
+
+equal 'la API responde a través del proxy' "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url/api/v1/no-existe")" '404 application/json'
+equal 'el proxy no expone otros archivos' "$(curl -s -o /dev/null -w '%{http_code}' "$url/index.php")" 404
+
+for service in api db redis; do
+  published="$(docker inspect --format '{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{.HostPort}} {{end}}{{end}}' "$(docker compose ps -q "$service")")"
+  equal "$service no publica puertos" "$published" ''
+done
+equal 'el proxy solo escucha en este equipo' "$(docker compose port proxy 8080 | cut -d: -f1)" 127.0.0.1
+
+suffix="$RANDOM$RANDOM"
+table="comprobacion_$suffix"
+sql "create table $table (valor int); insert into $table values (42)"
+docker compose exec -T redis redis-cli set "$table" 42 >/dev/null
+docker compose down >/dev/null 2>&1
+docker compose up --detach --wait >/dev/null 2>&1
+equal 'MariaDB conserva los datos al recrear los contenedores' "$(sql "select valor from $table")" 42
+equal 'Redis conserva los datos al recrear los contenedores' "$(docker compose exec -T redis redis-cli get "$table")" 42
+sql "drop table $table"
+docker compose exec -T redis redis-cli del "$table" >/dev/null
+
+equal 'las migraciones están aplicadas' "$(api php artisan migrate:status --pending --no-ansi | grep -c Pending || true)" 0
+
+before="$(cksum <.env)"
+bin/setup >/dev/null 2>&1
+equal 'repetir bin/setup no cambia .env' "$(cksum <.env)" "$before"
