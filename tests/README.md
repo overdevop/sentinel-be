@@ -6,7 +6,7 @@
 
 ### Añadir un endpoint
 
-Agrega una entrada en `isolatedEndpoints()`:
+Agrega una entrada en `isolatedEndpoints()` por cada método de la ruta:
 
 ```php
 'GET /api/v1/repositories/{id}' => fn (): array => IsolationProbe::problems(
@@ -36,10 +36,10 @@ Agrega una entrada en `isolatedEndpoints()`:
 | `organizationId` u `organization_id` en la solicitud | Sin efecto |
 | Acceso legítimo | 2xx, y la lista incluye el registro propio |
 
-Además, ningún intento rechazado puede modificar datos.
+Además, ningún intento rechazado puede modificar datos, tampoco de la propia organización, aunque la respuesta sea la esperada. El acceso legítimo no puede cambiar los de otra. Se compara la tabla completa del registro.
 
 ### Límites
 
-No comprueba totales ni agregados, porque no contienen textos del registro: escribe una prueba propia para ellos. Tampoco cubre los permisos sensibles, los jobs ni las exportaciones.
+Solo se comparan los cambios en la tabla del registro, no en otras relacionadas. No comprueba totales ni agregados, porque no contienen textos del registro: escribe una prueba propia para ellos. Tampoco cubre los permisos sensibles, los jobs ni las exportaciones.
 
 La suite se ejecuta con SQLite y, en `composer test:integration`, con MariaDB.

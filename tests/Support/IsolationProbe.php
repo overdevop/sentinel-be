@@ -94,34 +94,35 @@ final class IsolationProbe
         $foreign = $this->record($b, $assigned);
         $member = $this->member($a, $role);
 
-        $this->unchanged(fn (): array => [...$this->rows($own, $a), ...$this->rows($own, $b)], 'una solicitud sin acceso', function () use ($member, $role, $a, $b, $own, $foreign): void {
-            $this->rejectsWithoutAccess($member, $role, $a, $b, $own, $foreign);
-        });
+        $this->rejectsWithoutAccess($member, $role, $a, $b, $own, $foreign);
 
         // Pertenecer a las dos organizaciones no permite mezclarlas: cuenta la activa.
         $both = $this->member($a, $role);
         Membership::factory()->for($both->user)->for($b)->role($role)->create();
 
         foreach (['otra organización' => $member, 'otra organización propia' => $both] as $case => $user) {
-            $this->unchanged(fn (): array => $this->rows($own, $b), "un acceso a {$case}", fn () => $this->hides($foreign, $own, $this->browser($user), $a, $case));
+            // La organización de una creación es la activa, así que una respuesta correcta puede añadir una fila en ella.
+            $this->hides($foreign, $own, $this->browser($user), $a, $case, mayCreate: true);
         }
 
         if ($perProject) {
             $hidden = $this->record($a, $unassigned);
             $this->project = $unassigned;
-            $this->unchanged(fn (): array => $this->rows($own, $a), 'un acceso a un proyecto sin asignar', function () use ($hidden, $own, $member, $a): void {
-                $browser = $this->browser($member);
-                $this->hides($hidden, $own, $browser, $a, 'un proyecto sin asignar');
+            $browser = $this->browser($member);
+            $this->hides($hidden, $own, $browser, $a, 'un proyecto sin asignar', mayCreate: false);
 
-                if ($this->targetsProject) {
-                    $this->expectError($this->send($browser, $a->id, $hidden), 404, 'NOT_FOUND', 'en un proyecto sin asignar');
-                }
-            });
+            if ($this->targetsProject) {
+                $this->expectError($this->attempt('un acceso a un proyecto sin asignar', $browser, $a->id, $hidden, $own), 404, 'NOT_FOUND', 'en un proyecto sin asignar');
+            }
+
             $this->project = $assigned;
         }
 
         // Al final, porque puede eliminar el registro. Sin este control, un endpoint que siempre falla parecería aislado.
+        $others = fn (): array => array_filter($this->rows($own), fn (array $row): bool => $row['organization_id'] !== $a->id);
+        $before = $others();
         $response = $this->send($this->browser($member), $a->id, $own);
+        $this->expect($others() === $before, 'el acceso legítimo modifica datos de otra organización');
         $this->expect($response->isSuccessful(), "el acceso legítimo responde {$response->getStatusCode()}");
         $this->expect(! $this->listing || self::mentions($response, $own, $foreign), 'la lista no incluye el registro propio');
     }
@@ -130,10 +131,11 @@ final class IsolationProbe
     {
         $anonymous = new Browser;
         $anonymous->get('/sanctum/csrf-cookie');
-        $this->expectError($this->send($anonymous, $a->id, $own), 401, 'UNAUTHENTICATED', 'sin sesión');
+        $send = fn (Browser $browser, ?string $organizationId, Model $record): TestResponse => $this->attempt('una solicitud sin acceso', $browser, $organizationId, $record, $own);
+        $this->expectError($send($anonymous, $a->id, $own), 401, 'UNAUTHENTICATED', 'sin sesión');
 
         $browser = $this->browser($member);
-        $status = $this->send($browser, null, $own)->getStatusCode();
+        $status = $send($browser, null, $own)->getStatusCode();
         $this->expect($status >= 400 && $status < 500, "sin X-Organization-Id responde {$status}");
 
         // Todas reciben la misma respuesta, para no revelar si la organización existe.
@@ -143,10 +145,10 @@ final class IsolationProbe
         $former->save();
 
         foreach ([
-            'con una organización inexistente' => $this->send($browser, self::UNKNOWN, $own),
-            'con el encabezado de otra organización' => $this->send($browser, $b->id, $foreign),
-            'con una organización inactiva' => $this->send($this->browser($this->member($inactive, $role)), $inactive->id, $own),
-            'con una membresía inactiva' => $this->send($this->browser($former), $a->id, $own),
+            'con una organización inexistente' => $send($browser, self::UNKNOWN, $own),
+            'con el encabezado de otra organización' => $send($browser, $b->id, $foreign),
+            'con una organización inactiva' => $send($this->browser($this->member($inactive, $role)), $inactive->id, $own),
+            'con una membresía inactiva' => $send($this->browser($former), $a->id, $own),
         ] as $case => $response) {
             $this->expectError($response, 403, 'ORGANIZATION_ACCESS_DENIED', $case);
         }
@@ -155,28 +157,29 @@ final class IsolationProbe
         $session = $this->browser($disabled);
         $disabled->user->status = Status::Inactive;
         $disabled->user->save();
-        $this->expectError($this->send($session, $a->id, $own), 401, 'UNAUTHENTICATED', 'con un usuario desactivado y la sesión abierta');
+        $this->expectError($send($session, $a->id, $own), 401, 'UNAUTHENTICATED', 'con un usuario desactivado y la sesión abierta');
 
         foreach (Role::cases() as $denied) {
             if (! $denied->allows($this->permission)) {
-                $this->expectError($this->send($this->browser($this->member($a, $denied)), $a->id, $own), 403, 'FORBIDDEN', "con el rol {$denied->value}");
+                $this->expectError($send($this->browser($this->member($a, $denied)), $a->id, $own), 403, 'FORBIDDEN', "con el rol {$denied->value}");
             }
         }
     }
 
     /** El registro no aparece ni se distingue de uno inexistente, tampoco si la solicitud indica otra organización. */
-    private function hides(Model $record, Model $own, Browser $browser, Organization $active, string $case): void
+    private function hides(Model $record, Model $own, Browser $browser, Organization $active, string $case, bool $mayCreate): void
     {
         $owner = $record->getAttribute('organization_id');
+        $send = fn (?Model $target, array $data = []): TestResponse => $this->attempt("un acceso a {$case}", $browser, $active->id, $target, $own, $data, $mayCreate);
 
         foreach ([[], ['organizationId' => $owner], ['organization_id' => $owner]] as $data) {
-            $this->expect(! self::mentions($this->send($browser, $active->id, $record, $data), $record, $own), "muestra datos de {$case}");
+            $this->expect(! self::mentions($send($record, $data), $record, $own), "muestra datos de {$case}");
         }
 
         if (str_contains($this->uri, '{id}')) {
-            $response = $this->send($browser, $active->id, $record);
+            $response = $send($record);
             $this->expectError($response, 404, 'NOT_FOUND', "con un registro de {$case}");
-            $unknown = $this->send($browser, $active->id, null);
+            $unknown = $send(null);
             $this->expect(self::error($response) === self::error($unknown), "distingue un registro de {$case} de uno inexistente");
         }
     }
@@ -202,12 +205,26 @@ final class IsolationProbe
         return $this->body instanceof Closure ? ($this->body)() : $this->body;
     }
 
-    /** @param Closure(): mixed $attempt */
-    private function unchanged(Closure $rows, string $case, Closure $attempt): void
+    /**
+     * Solicitud que no debe modificar ningún dato, tampoco de la organización activa.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  bool  $mayCreate  Admite filas nuevas en la organización activa, solo si es una creación y la respuesta es correcta
+     * @return TestResponse<Response>
+     */
+    private function attempt(string $case, Browser $browser, ?string $organizationId, ?Model $record, Model $own, array $data = [], bool $mayCreate = false): TestResponse
     {
-        $before = $rows();
-        $attempt();
-        $this->expect($rows() === $before, "{$case} modifica datos");
+        $before = $this->rows($own);
+        $response = $this->send($browser, $organizationId, $record, $data);
+        $after = $this->rows($own);
+
+        if ($mayCreate && $this->method !== 'GET' && ! str_contains($this->uri, '{id}') && $response->isSuccessful()) {
+            $after = array_filter($after, fn (array $row, string $id): bool => isset($before[$id]) || $row['organization_id'] !== $organizationId, ARRAY_FILTER_USE_BOTH);
+        }
+
+        $this->expect($after === $before, "{$case} modifica datos");
+
+        return $response;
     }
 
     private function expect(bool $condition, string $problem): void
@@ -259,10 +276,10 @@ final class IsolationProbe
         return $record->getAttribute('organization_id') === $organization->id ? $record : throw new LogicException('El registro de prueba no pertenece a la organización indicada.');
     }
 
-    /** @return array<string, array<string, mixed>> filas de la organización, por identificador */
-    private function rows(Model $record, Organization $organization): array
+    /** @return array<string, array<string, mixed>> todas las filas de la tabla, por identificador */
+    private function rows(Model $record): array
     {
-        return DB::table($record->getTable())->where('organization_id', $organization->id)->orderBy($record->getKeyName())->get()
+        return DB::table($record->getTable())->orderBy($record->getKeyName())->get()
             ->mapWithKeys(fn (stdClass $row): array => [$row->{$record->getKeyName()} => (array) $row])->all();
     }
 

@@ -27,7 +27,10 @@ function organizationRoutes(): array
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
         if (Permission::tryFrom((string) app(DenyUndeclaredAccess::class)->accessOf($route)) !== null) {
-            $routes[] = $route->methods()[0].' /'.$route->uri();
+            // Laravel añade HEAD a toda ruta GET.
+            foreach (array_diff($route->methods(), in_array('GET', $route->methods(), true) ? ['HEAD'] : []) as $method) {
+                $routes[] = $method.' /'.$route->uri();
+            }
         }
     }
 
@@ -44,8 +47,8 @@ it('no encuentra problemas de aislamiento', function (): void {
     expect($problems)->toBe([]);
 });
 
-it('reconoce una ruta nueva con datos de una organización', function (): void {
-    Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->get('/api/v1/nueva/{id}', fn () => []);
+it('reconoce todos los métodos de una ruta nueva con datos de una organización', function (): void {
+    Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->match(['GET', 'PUT', 'PATCH'], '/api/v1/nueva/{id}', fn () => []);
 
-    expect(organizationRoutes())->toContain('GET /api/v1/nueva/{id}');
+    expect(organizationRoutes())->toBe(['GET /api/v1/nueva/{id}', 'PUT /api/v1/nueva/{id}', 'PATCH /api/v1/nueva/{id}']);
 });

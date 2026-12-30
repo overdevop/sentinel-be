@@ -85,6 +85,35 @@ it('detecta un endpoint sin aislamiento', function (string $method, string $uri,
 
         return ['text' => OrganizationNote::query()->findOrFail($id)->text];
     }, 'un acceso a otra organización modifica datos'],
+    'modificación de la organización propia antes de responder 404' => ['PATCH', 'notas/{id}', function (Request $request, string $id): array {
+        DB::table('organization_notes')->where('organization_id', $request->header('X-Organization-Id'))->update(['text' => 'cambiado '.Str::random(6)]);
+
+        return ['text' => OrganizationNote::query()->findOrFail($id)->text];
+    }, 'un acceso a otra organización modifica datos'],
+    'eliminación en la organización propia con un registro inexistente' => ['DELETE', 'notas/{id}', function (Request $request, string $id): array {
+        if (DB::table('organization_notes')->where('id', $id)->doesntExist()) {
+            DB::table('organization_notes')->where('organization_id', $request->header('X-Organization-Id'))->delete();
+        }
+
+        return ['ok' => OrganizationNote::query()->findOrFail($id)->delete()];
+    }, 'un acceso a otra organización modifica datos'],
+    'lectura que modifica datos' => ['GET', 'notas', function (Request $request): mixed {
+        DB::table('organization_notes')->where('organization_id', $request->header('X-Organization-Id'))->increment('position');
+
+        return OrganizationNote::query()->get();
+    }, 'un acceso a otra organización modifica datos'],
+    'creación rechazada que guarda la fila' => ['POST', 'notas', function (Request $request): OrganizationNote {
+        $note = OrganizationNote::query()->create(['text' => 'texto nuevo']);
+        abort_if($request->has('organizationId'), 422);
+
+        return $note;
+    }, 'un acceso a otra organización modifica datos'],
+    'modificación legítima que alcanza a otras organizaciones' => ['PATCH', 'notas/{id}', function (string $id): array {
+        $note = OrganizationNote::query()->findOrFail($id);
+        DB::table('organization_notes')->update(['text' => 'cambiado']);
+
+        return ['text' => $note->text];
+    }, 'el acceso legítimo modifica datos de otra organización'],
     'respuesta que revela si existe' => ['GET', 'notas/{id}', function (string $id): array {
         abort_if(DB::table('organization_notes')->where('id', $id)->exists() && OrganizationNote::query()->find($id) === null, 403);
 
