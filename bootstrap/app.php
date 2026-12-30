@@ -9,6 +9,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\PreventCaching;
 use App\Http\Middleware\RequireCsrfToken;
 use App\Modules\Identity\Http\LimitSessionDuration;
+use App\Modules\Identity\Http\ResolveOrganization;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -38,6 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: LimitSessionDuration::class);
         // Laravel adelanta la autenticación: la sesión vencida debe terminar antes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LimitSessionDuration::class);
+
+        // Se resuelve antes de buscar los modelos de la ruta, que ya se filtran por organización.
+        $middleware->alias(['organization' => ResolveOrganization::class]);
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, ResolveOrganization::class);
 
         // Sin sesión se responde 401: no hay una página a la que redirigir.
         $middleware->redirectGuestsTo(null);
