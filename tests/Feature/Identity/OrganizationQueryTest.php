@@ -280,11 +280,40 @@ it('limita también la subconsulta de otro modelo de la organización', function
     'modelo sin filtro cargado' => [fn () => notes()->with('organization')->sole()->organization()->count(), 1],
 ]);
 
-it('no reutiliza una consulta preparada para otra organización', function (): void {
+it('no ejecuta en una organización una consulta preparada en otra', function (Closure $prepare): void {
     $data = new TwoOrganizations;
-    $query = $data->inA(fn () => notes()->toBase());
+    $query = $data->inA($prepare);
+    $inB = fn (Closure $run): mixed => app(OrganizationContext::class)->run($data->b, fn (): mixed => $run());
 
-    expect(fn () => app(OrganizationContext::class)->run($data->b, fn () => $query->get()))->toThrow(UnsafeOrganizationQuery::class);
+    expect(fn () => $inB(fn () => $query->get()))->toThrow(UnsafeOrganizationQuery::class)
+        ->and(fn () => $query->get())->toThrow(MissingOrganizationContext::class);
+})->with([
+    'sin limitar todavía' => [fn () => notes()],
+    'ya limitada' => [fn () => notes()->toBase()],
+    'selectSub' => [fn () => notes()->selectSub(notes()->select('text')->limit(1), 'leaked')],
+    'whereIn' => [fn () => notes()->whereIn('position', notes()->select('position'))],
+    'withExists' => [fn () => notes()->withExists('samePosition')],
+]);
+
+it('no amplía desde otra organización una consulta preparada', function (Closure $extend): void {
+    $data = new TwoOrganizations;
+
+    $data->inA(function () use ($data, $extend): void {
+        $query = notes();
+
+        expect(fn () => app(OrganizationContext::class)->run($data->b, fn (): mixed => $extend($query)))->toThrow(UnsafeOrganizationQuery::class);
+    });
+})->with([
+    'selectSub' => [fn (Builder $query) => $query->selectSub(notes()->select('text')->limit(1), 'leaked')],
+    'whereExists' => [fn (Builder $query) => $query->whereExists(notes())],
+    'grupo con subconsulta' => [fn (Builder $query) => $query->where(fn (Builder $group) => $group->whereIn('position', notes()->select('position')))],
+    'has con conteo' => [fn (Builder $query) => $query->has((new OrganizationNote)->samePosition(), '>=', 2)],
+    'withExists' => [fn (Builder $query) => $query->withExists('samePosition')],
+    'union' => [fn (Builder $query) => $query->union(notes())],
+]);
+
+it('no crea una consulta sin organización', function (): void {
+    expect(fn () => notes())->toThrow(MissingOrganizationContext::class);
 });
 
 // Si una versión de Laravel añade otra forma de ejecutar una consulta, esta prueba obliga a decidir cómo protegerla.

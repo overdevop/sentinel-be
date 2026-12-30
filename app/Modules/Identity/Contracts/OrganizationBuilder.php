@@ -23,13 +23,7 @@ final class OrganizationBuilder extends Builder
     {
         $builder = parent::applyScopes();
         $builder = $builder === $this ? clone $this : $builder;
-        $query = $builder->getQuery();
-
-        if (! $query instanceof OrganizationQuery) {
-            throw UnsafeOrganizationQuery::unconfined();
-        }
-
-        $query->confine();
+        $builder->organizationQuery()->confine();
 
         return $builder;
     }
@@ -45,9 +39,7 @@ final class OrganizationBuilder extends Builder
     {
         $relation = parent::getRelationWithoutConstraints($relation);
 
-        if (! $relation->getQuery() instanceof self) {
-            throw UnsafeOrganizationQuery::subquery();
-        }
+        $this->organizationQuery()->ensureSubqueryConfined($relation->getQuery());
 
         return $relation;
     }
@@ -55,9 +47,7 @@ final class OrganizationBuilder extends Builder
     /** has() también recibe una relación ya creada, que no pasa por el método anterior. */
     protected function addWhereCountQuery(QueryBuilder $query, $operator = '>=', $count = 1, $boolean = 'and')
     {
-        if (! $query instanceof OrganizationQuery) {
-            throw UnsafeOrganizationQuery::subquery();
-        }
+        $this->organizationQuery()->ensureSubqueryConfined($query);
 
         return parent::addWhereCountQuery($query, $operator, $count, $boolean);
     }
@@ -69,5 +59,12 @@ final class OrganizationBuilder extends Builder
     public function fromQuery($query, $bindings = []): never
     {
         throw UnsafeOrganizationQuery::unsupported(__FUNCTION__);
+    }
+
+    private function organizationQuery(): OrganizationQuery
+    {
+        $query = $this->getQuery();
+
+        return $query instanceof OrganizationQuery ? $query : throw UnsafeOrganizationQuery::unconfined();
     }
 }
