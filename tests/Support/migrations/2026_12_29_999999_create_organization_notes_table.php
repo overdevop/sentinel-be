@@ -14,6 +14,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->foreignUlid('organization_id')->constrained()->restrictOnDelete();
             $table->string('text');
+            $table->unsignedInteger('position')->default(0);
         });
     }
 

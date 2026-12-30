@@ -32,7 +32,7 @@ app/Modules/Identity/
 El aislamiento sigue el [ADR 0003](../../docs/adr/0003-aislamiento-por-organizacion.md). Para añadir un recurso:
 
 1. La tabla lleva `organization_id` obligatorio y claves foráneas compuestas hacia otras tablas de la organización.
-2. El modelo usa `BelongsToOrganization`. Las consultas se filtran y las escrituras se comprueban. Sin organización se lanza un error.
+2. El modelo usa `BelongsToOrganization`. Las consultas se filtran y las escrituras se comprueban. Sin organización se lanza un error. Para guardar o eliminar un modelo, no omitas `organization_id` al leerlo: sin esa columna se rechaza.
 3. La ruta usa los middleware `auth` y `organization`.
 4. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
 
