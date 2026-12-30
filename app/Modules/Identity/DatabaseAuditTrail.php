@@ -7,6 +7,8 @@ namespace App\Modules\Identity;
 use App\Http\Middleware\AssignRequestId;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditTrail;
+use App\Modules\Identity\Contracts\CrossOrganizationAccess;
+use App\Modules\Identity\Contracts\OrganizationContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -15,6 +17,11 @@ final class DatabaseAuditTrail implements AuditTrail
 {
     public function record(AuditEvent $event): void
     {
+        // DB::table no pasa por el filtro de organización, así que se comprueba aquí.
+        if (app(OrganizationContext::class)->excludes($event->organizationId)) {
+            throw new CrossOrganizationAccess('auditoría');
+        }
+
         DB::table('audit_entries')->insert([
             'id' => strtolower((string) Str::ulid()),
             'organization_id' => $event->organizationId,

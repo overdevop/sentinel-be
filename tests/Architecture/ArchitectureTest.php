@@ -35,7 +35,7 @@ it('impide omitir el filtro por organización', function (): void {
         // La propia protección.
         'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
-        // La auditoría solo añade filas, con la organización de la acción.
+        // La auditoría solo añade filas, y rechaza las de otra organización (AuditTrailTest).
         'Modules/Identity/DatabaseAuditTrail.php usa DB::table',
     ])
         ->and(ScopeBypass::methods('<?php Nota::query()->withoutGlobalScopes()->get(); $nota->saveQuietly();'))

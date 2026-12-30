@@ -76,6 +76,7 @@ DB::transaction(function () use ($membership, $actor): void {
 ```
 
 - **Misma transacción:** si la operación se revierte, no queda un registro de éxito. Si no se puede auditar, la operación falla. La única excepción es cerrar sesión: la sesión se cierra siempre, la respuesta es 204 y el fallo de auditoría queda en el registro de errores.
+- **Misma organización:** con una organización activa, solo se admiten registros de esa organización. Sin ella, por ejemplo en un comando o al iniciar sesión, se registra la que indique la acción.
 - **Actor explícito:** `user`, `anonymous`, `console` o `system`. En un job originado por una persona, el actor es esa persona.
 - **Listas cerradas:** la acción es un caso de `AuditAction`, que define también el tipo de entidad. Los metadatos usan las claves de `AuditField`, y cada una acepta solo identificadores o valores de una lista. Añade el caso nuevo junto con el código que lo usa. No aceptes un valor solo por su forma.
 - **Correlación:** el identificador de la solicitud se añade solo, también en los jobs que origina.

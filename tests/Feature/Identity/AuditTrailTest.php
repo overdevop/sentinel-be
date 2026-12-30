@@ -7,6 +7,8 @@ use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditField;
 use App\Modules\Identity\Contracts\AuditTrail;
+use App\Modules\Identity\Contracts\CrossOrganizationAccess;
+use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Models\Organization;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
@@ -59,6 +61,28 @@ it('guarda los campos requeridos y la hora en UTC', function (): void {
         'entity_id' => $entity,
         'occurred_at' => '2026-12-30 13:00:00.123456',
     ])->and(json_decode((string) $entry['metadata'], true))->toBe(['previousRole' => 'observer', 'role' => 'developer']);
+});
+
+it('con una organización activa solo registra en ella', function (): void {
+    $own = Organization::factory()->create()->id;
+    $other = Organization::factory()->create()->id;
+    $context = app(OrganizationContext::class);
+
+    $context->run($own, fn () => audit(auditEvent(organizationId: $own)));
+
+    foreach ([$other, null] as $organizationId) {
+        expect(fn () => $context->run($own, fn () => audit(auditEvent(organizationId: $organizationId))))->toThrow(CrossOrganizationAccess::class);
+    }
+
+    expect(array_column(auditEntries(), 'organization_id'))->toBe([$own]);
+});
+
+it('sin una organización activa registra la que indica la acción', function (): void {
+    $id = Organization::factory()->create()->id;
+
+    audit(auditEvent(organizationId: $id));
+
+    expect(array_column(auditEntries(), 'organization_id'))->toBe([$id]);
 });
 
 it('distingue a una persona de la consola, el sistema y alguien sin identificar', function (): void {
