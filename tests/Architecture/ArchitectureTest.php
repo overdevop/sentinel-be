@@ -32,6 +32,8 @@ it('impide omitir el filtro por organización', function (): void {
         ->toBe(['withoutGlobalScopes', 'saveQuietly'])
         ->and(ScopeBypass::methods("<?php DB::transaction(fn () => DB::table('notas')->get()); ['id' => ['exists:notas,id', Rule::unique('notas')]];"))
         ->toBe(['DB::table', 'la regla exists', 'Rule::unique'])
-        ->and(ScopeBypass::methods('<?php User::query()->join("notas", "a", "b")->whereRaw("1 = 1"); $query->from("notas"); Estado::from("activo");'))
-        ->toBe(['join', 'whereRaw', 'from']);
+        ->and(ScopeBypass::methods('<?php User::query()->join("notas", "a", "b")->whereRaw("1 = 1"); $query->from("notas"); Estado::tryFrom("activo");'))
+        ->toBe(['join', 'whereRaw', 'from'])
+        ->and(ScopeBypass::methods('<?php User::crossJoin("notas")->get(); Nota::selectRaw("1"); User::from("notas"); $this->from = "notas";'))
+        ->toBe(['crossJoin', 'selectRaw', 'from']);
 });

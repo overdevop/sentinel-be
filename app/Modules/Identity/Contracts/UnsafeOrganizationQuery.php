@@ -14,6 +14,11 @@ final class UnsafeOrganizationQuery extends LogicException
         return new self('La consulta no está limitada a la organización actual. Añade las condiciones antes de ejecutarla y no uses getQuery().');
     }
 
+    public static function anotherOrganization(): self
+    {
+        return new self('La consulta se creó para otra organización. Crea una nueva dentro del contexto actual.');
+    }
+
     public static function subquery(): self
     {
         return new self('Una subconsulta debe partir de un modelo que use BelongsToOrganization, sin closures ni SQL directo.');

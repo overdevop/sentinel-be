@@ -18,7 +18,7 @@ final class ScopeBypass
         'fromquery', 'getconnection', 'resolveconnection',
     ];
 
-    /** Llamadas que, desde cualquier modelo, añaden otra tabla o SQL en texto. */
+    /** Llamadas que, desde cualquier modelo, añaden otra tabla o SQL en texto. En un enum, usa tryFrom() en lugar de from(). */
     private const array OTHER_TABLES = [
         'join', 'joinwhere', 'joinsub', 'joinlateral', 'leftjoin', 'leftjoinwhere', 'leftjoinsub', 'leftjoinlateral',
         'rightjoin', 'rightjoinwhere', 'rightjoinsub', 'crossjoin', 'crossjoinsub', 'straightjoin', 'straightjoinwhere', 'straightjoinsub',
@@ -54,7 +54,7 @@ final class ScopeBypass
 
             if ($token->is(T_STRING) && in_array($name, self::METHODS, true)) {
                 $found[] = $token->text;
-            } elseif (($tokens[$index - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]) && ($tokens[$index + 1]->text ?? '') === '(' && in_array($name, self::OTHER_TABLES, true)) {
+            } elseif (($tokens[$index - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON]) && ($tokens[$index + 1]->text ?? '') === '(' && in_array($name, self::OTHER_TABLES, true)) {
                 $found[] = $token->text;
             } elseif (str_ends_with($class, 'db') && ! in_array($name, self::SAFE_DB, true) && ! $token->is(T_CLASS)) {
                 $found[] = 'DB::'.$token->text;
