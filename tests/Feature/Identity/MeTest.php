@@ -10,6 +10,7 @@ use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\Browser;
 
 uses(RefreshDatabase::class);
@@ -45,6 +46,17 @@ it('responde exactamente como el ejemplo del contrato', function (string $fixtur
     expect($response->json())->toBe($example['value'])
         ->and($response->getContent())->toContain('"meta":{}');
 })->with(['me-organization-admin', 'me-multiple-organizations', 'me-platform-admin', 'me-without-memberships']);
+
+it('usa identificadores válidos en los ejemplos del contrato', function (): void {
+    $invalid = [];
+
+    foreach (glob(base_path('docs/fixtures/*.json')) ?: [] as $file) {
+        preg_match_all('/"(?!requestId)\w*[iI]d": "([^"]*)"/', (string) file_get_contents($file), $matches);
+        $invalid = [...$invalid, ...array_filter($matches[1], fn (string $id): bool => ! Str::isUlid($id))];
+    }
+
+    expect($invalid)->toBe([]);
+});
 
 it('incluye solo las membresías propias y activas', function (): void {
     $user = User::factory()->withPassword()->create();
