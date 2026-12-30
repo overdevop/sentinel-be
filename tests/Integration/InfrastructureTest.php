@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\AssignRequestId;
+use App\Modules\Identity\Contracts\AuditAction;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditTrail;
@@ -40,7 +41,20 @@ final class AuditingJob implements ShouldQueue
 
     public function handle(AuditTrail $audit): void
     {
-        $audit->record(new AuditEvent(AuditActor::system(), 'prueba.realizada', null, 'prueba', null));
+        $audit->record(new AuditEvent(AuditActor::system(), AuditAction::SessionEnded, null, null));
+    }
+}
+
+final class FailingQueryJob implements ShouldQueue
+{
+    use InteractsWithQueue;
+    use Queueable;
+
+    public function __construct(private readonly string $sql) {}
+
+    public function handle(): void
+    {
+        DB::select($this->sql);
     }
 }
 
@@ -102,3 +116,18 @@ it('un job audita con el identificador de la solicitud que lo originó', functio
 
     expect(DB::table('audit_entries')->value('correlation_id'))->toBe($id);
 });
+
+it('un job fallido no guarda la consulta ni sus valores', function (string $sql): void {
+    Queue::push(new FailingQueryJob($sql));
+    Artisan::call('queue:work', ['--once' => true, '--tries' => 1]);
+
+    $stored = DB::table('failed_jobs')->value('exception');
+
+    expect($stored)->toBeString()->toContain('SQLSTATE')->toContain('SQL: select')
+        ->and($stored)->not->toContain('persona')
+        ->and($stored)->not->toContain('no_existe');
+})->with([
+    'valor literal' => ["select * from no_existe where email = 'persona@example.com'"],
+    'tabla dinámica' => ['select * from `persona@example.com`'],
+    'consulta mal construida' => ['select * from no_existe where email = persona@example.com'],
+]);

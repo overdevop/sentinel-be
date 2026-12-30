@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Contracts\AuditAction;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
+use App\Modules\Identity\Contracts\AuditField;
 use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Models\Organization;
 use App\Modules\Identity\Models\Status;
@@ -12,6 +14,7 @@ use Database\Factories\Identity\UserFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\Browser;
@@ -24,7 +27,7 @@ uses(RefreshDatabase::class);
 /** @param  array<string, string>  $metadata */
 function auditEvent(?AuditActor $actor = null, ?string $organizationId = null, array $metadata = []): AuditEvent
 {
-    return new AuditEvent($actor ?? AuditActor::system(), 'membership.role_changed', $organizationId, 'membership', null, $metadata);
+    return new AuditEvent($actor ?? AuditActor::system(), AuditAction::SessionStarted, $organizationId, null, $metadata);
 }
 
 function audit(AuditEvent $event): void
@@ -44,18 +47,18 @@ it('guarda los campos requeridos y la hora en UTC', function (): void {
     $organization = Organization::factory()->create();
     $entity = strtolower((string) Str::ulid());
 
-    audit(new AuditEvent(AuditActor::user($user->id), 'membership.role_changed', $organization->id, 'membership', $entity, ['previousRole' => 'viewer', 'role' => 'developer']));
+    audit(new AuditEvent(AuditActor::user($user->id), AuditAction::SessionStarted, $organization->id, $entity, ['previousRole' => 'observer', 'role' => 'developer']));
 
     [$entry] = auditEntries();
     expect($entry)->toMatchArray([
         'organization_id' => $organization->id,
         'actor_type' => 'user',
         'actor_id' => $user->id,
-        'action' => 'membership.role_changed',
-        'entity_type' => 'membership',
+        'action' => 'session.started',
+        'entity_type' => 'user',
         'entity_id' => $entity,
         'occurred_at' => '2026-12-30 13:00:00.123456',
-    ])->and(json_decode((string) $entry['metadata'], true))->toBe(['previousRole' => 'viewer', 'role' => 'developer']);
+    ])->and(json_decode((string) $entry['metadata'], true))->toBe(['previousRole' => 'observer', 'role' => 'developer']);
 });
 
 it('distingue a una persona de la consola, el sistema y alguien sin identificar', function (): void {
@@ -96,7 +99,7 @@ it('no permite modificar ni eliminar un registro', function (Closure $change): v
 
     expect(fn () => DB::transaction($operation))->toThrow(QueryException::class)
         ->and(auditEntries())->toHaveCount(1)
-        ->and(auditEntries()[0]['action'])->toBe('membership.role_changed');
+        ->and(auditEntries()[0]['action'])->toBe('session.started');
 })->with([
     'modificar' => [fn () => DB::table('audit_entries')->update(['action' => 'otra.accion'])],
     'eliminar' => [fn () => DB::table('audit_entries')->delete()],
@@ -121,7 +124,44 @@ it('rechaza metadatos no previstos o que podrían ser un secreto', function (arr
     'hash en una clave permitida' => [['status' => '$argon2id$v=19$m=65536']],
     'correo' => [['userId' => 'persona@example.com']],
     'texto libre' => [['permission' => 'texto con espacios']],
+    // Tienen la forma de un código, pero no están en la lista.
+    'palabra en role' => [['role' => 'clavesecreta']],
+    'palabra en previousRole' => [['previousRole' => 'clavesecreta']],
+    'palabra en status' => [['status' => 'clavesecreta']],
+    'palabra en permission' => [['permission' => 'clave:secreta']],
+    'palabra en projectId' => [['projectId' => 'clavesecreta']],
+    'valor de otra clave' => [['status' => 'developer']],
+    'permiso que depende del rol' => [['permission' => 'member:manage']],
+    'otras mayúsculas' => [['role' => 'Developer']],
+    'espacio al final' => [['role' => 'developer ']],
+    'salto de línea al final' => [['role' => "developer\n"]],
+    'segundo valor no válido' => [['clavesecreta' => 'clavesecreta', 'role' => 'developer']],
 ]);
+
+it('acepta solo los valores previstos de cada metadato', function (AuditField $field, array $accepted): void {
+    $candidates = ['active', 'inactive', 'organization_admin', 'tech_lead', 'developer', 'observer', 'pr:diff:read', 'pipeline:logs:read', 'clavesecreta', 'member:manage', ''];
+
+    expect(array_values(array_filter($candidates, $field->accepts(...))))->toBe($accepted);
+})->with([
+    'status' => [AuditField::Status, ['active', 'inactive']],
+    'role' => [AuditField::Role, ['organization_admin', 'tech_lead', 'developer', 'observer']],
+    'previousRole' => [AuditField::PreviousRole, ['organization_admin', 'tech_lead', 'developer', 'observer']],
+    'permission' => [AuditField::Permission, ['pr:diff:read', 'pipeline:logs:read']],
+    'projectId' => [AuditField::ProjectId, []],
+    'userId' => [AuditField::UserId, []],
+]);
+
+it('solo registra acciones y entidades de la lista', function (): void {
+    foreach (AuditAction::cases() as $action) {
+        audit(new AuditEvent(AuditActor::system(), $action, null, null));
+    }
+
+    expect(array_map(fn (array $entry): array => [$entry['action'], $entry['entity_type']], auditEntries()))->toEqualCanonicalizing([
+        ['session.started', 'user'],
+        ['session.ended', 'user'],
+        ['session.login_failed', 'user'],
+    ])->and(AuditAction::tryFrom('clavesecreta'))->toBeNull();
+});
 
 it('audita el inicio, el cierre y el fallo de sesión', function (): void {
     $user = User::factory()->withPassword()->create();
@@ -170,18 +210,44 @@ it('no guarda contraseñas, correos ni tokens de sesión', function (): void {
     }
 });
 
-it('no inicia la sesión si no se puede auditar', function (): void {
-    $user = User::factory()->withPassword()->create();
-    $browser = new Browser;
+/** Hace que la auditoría falle con un error que contiene un dato privado. */
+function breakAudit(): void
+{
     app()->bind(AuditTrail::class, fn (): AuditTrail => new class implements AuditTrail
     {
         public function record(AuditEvent $event): void
         {
-            throw new RuntimeException;
+            DB::insert("insert into audit_no_disponible (valor) values ('clave-ficticia')");
         }
     });
+}
+
+it('no inicia la sesión si no se puede auditar', function (): void {
+    $user = User::factory()->withPassword()->create();
+    $browser = new Browser;
+    breakAudit();
     Route::middleware(['api', 'auth'])->get('/api/v1/prueba', fn () => 'ok');
 
     $browser->login($user->email, UserFactory::PASSWORD)->assertInternalServerError();
     $browser->get('/api/v1/prueba')->assertUnauthorized();
+});
+
+it('cierra la sesión y lo confirma aunque no se pueda auditar', function (): void {
+    Route::middleware(['api', 'auth'])->get('/api/v1/prueba', fn () => 'ok');
+    $user = User::factory()->withPassword()->create();
+    $browser = new Browser;
+    $browser->login($user->email, UserFactory::PASSWORD)->assertNoContent();
+    $browser->get('/api/v1/prueba')->assertOk();
+    // Una copia de la cookie, como la tendría otra persona.
+    $copy = $browser->withStolenCookies();
+    breakAudit();
+    $log = Log::spy();
+
+    $browser->post('/auth/logout')->assertNoContent();
+
+    $browser->get('/api/v1/prueba')->assertUnauthorized();
+    $copy->get('/api/v1/prueba')->assertUnauthorized();
+    expect(array_column(auditEntries(), 'action'))->toBe(['session.started']);
+    $log->shouldHaveReceived('critical')->once()->with('No se pudo auditar el cierre de una sesión', ['userId' => $user->id]);
+    $log->shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => ! str_contains((string) json_encode([$message, $context]), 'clave-ficticia'));
 });

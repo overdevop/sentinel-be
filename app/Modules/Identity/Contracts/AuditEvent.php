@@ -15,27 +15,17 @@ use InvalidArgumentException;
 final readonly class AuditEvent
 {
     /**
-     * @param  string  $action  Por ejemplo, `membership.role_changed`
      * @param  string|null  $organizationId  Null solo en acciones de plataforma o de sesión
      * @param  string|null  $entityId  Null si no se conoce, por ejemplo en un inicio de sesión fallido
      * @param  array<string, string>  $metadata  Claves de AuditField
      */
     public function __construct(
         public AuditActor $actor,
-        public string $action,
+        public AuditAction $action,
         public ?string $organizationId,
-        public string $entityType,
         public ?string $entityId,
         public array $metadata = [],
     ) {
-        if (preg_match('/\A[a-z_]{1,30}\.[a-z_]{1,30}\z/', $action) !== 1) {
-            throw new InvalidArgumentException('La acción de auditoría debe tener la forma "entidad.accion".');
-        }
-
-        if (preg_match('/\A[a-z_]{1,30}\z/', $entityType) !== 1) {
-            throw new InvalidArgumentException('El tipo de entidad de la auditoría no es válido.');
-        }
-
         foreach (['organización' => $organizationId, 'entidad' => $entityId] as $name => $id) {
             if ($id !== null && ! Str::isUlid($id)) {
                 throw new InvalidArgumentException("El identificador de la {$name} auditada no es válido.");

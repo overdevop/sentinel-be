@@ -20,8 +20,8 @@ final class DatabaseAuditTrail implements AuditTrail
             'organization_id' => $event->organizationId,
             'actor_type' => $event->actor->type,
             'actor_id' => $event->actor->id,
-            'action' => $event->action,
-            'entity_type' => $event->entityType,
+            'action' => $event->action->value,
+            'entity_type' => $event->action->entity()->value,
             'entity_id' => $event->entityId,
             'metadata' => json_encode((object) $event->metadata, JSON_THROW_ON_ERROR),
             // Un job conserva el identificador de la solicitud que lo originó.
