@@ -49,15 +49,17 @@ trait WithoutQueryValues
         return $clean;
     }
 
-    private function describe(Throwable $error): Throwable
+    private function describe(Throwable $error): PDOException
     {
-        // Laravel lee estos mensajes para reconectar o reintentar. Describen el servidor, no los datos.
-        if ($this->causedByLostConnection($error) || $this->causedByConcurrencyError($error)) {
-            return $error;
-        }
+        // Laravel reconoce por el mensaje si debe reconectar o reintentar. Se usa uno fijo: el original puede contener valores.
+        $reason = match (true) {
+            $this->causedByLostConnection($error) => ': server has gone away',
+            $this->causedByConcurrencyError($error) => ': Deadlock found when trying to get lock',
+            default => '',
+        };
 
         $info = $error instanceof PDOException ? $error->errorInfo : null;
-        $clean = new PDOException(sprintf('SQLSTATE[%s], código %s', $info[0] ?? 'HY000', $info[1] ?? 'desconocido'));
+        $clean = new PDOException(sprintf('SQLSTATE[%s], código %s%s', $info[0] ?? 'HY000', $info[1] ?? 'desconocido', $reason));
         $clean->errorInfo = [$info[0] ?? null, $info[1] ?? null, null];
 
         return $clean;

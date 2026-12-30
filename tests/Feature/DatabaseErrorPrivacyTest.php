@@ -78,6 +78,35 @@ it('el registro permite localizar el fallo sin los valores', function (Closure $
         ->toContain('tests/Feature/DatabaseErrorPrivacyTest.php');
 })->with(failingQueries());
 
+it('un valor no evita la limpieza por parecerse a un fallo temporal', function (string $phrase): void {
+    $row = ['uuid' => $phrase.' '.PRIVATE_EMAIL, 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
+    DB::table('failed_jobs')->insert($row);
+
+    expectWithoutPrivateData((string) failureOf(fn () => DB::table('failed_jobs')->insert($row)));
+    // El nombre de la tabla se conserva en la consulta, pero no lo que responde la base de datos.
+    $error = failureOf(fn () => DB::select('select * from `'.$phrase.' '.PRIVATE_EMAIL.'`'))->getPrevious();
+    expectWithoutPrivateData((string) $error?->getMessage());
+})->with(['database is locked', 'Lost connection']);
+
+it('conserva lo que Laravel necesita para reconectar o reintentar', function (string $message, bool $lost): void {
+    $connection = DB::connection();
+    $detect = fn (string $detector, Throwable $error): mixed => (new ReflectionMethod($connection, $detector))->invoke($connection, $error);
+
+    try {
+        (new ReflectionMethod($connection, 'runQueryCallback'))->invoke($connection, 'select 1', [], fn () => throw new PDOException($message));
+    } catch (QueryException $exception) {
+    }
+
+    $error = ($exception ?? throw new LogicException('Debía fallar.'))->getPrevious() ?? $exception;
+
+    expect($detect('causedByLostConnection', $error))->toBe($lost)
+        ->and($detect('causedByConcurrencyError', $error))->toBe(! $lost)
+        ->and($error->getMessage())->not->toContain('detalle');
+})->with([
+    'conexión perdida' => ['MySQL server has gone away: detalle', true],
+    'bloqueo' => ['Lock wait timeout exceeded; try restarting transaction: detalle', false],
+]);
+
 it('un valor repetido se reconoce sin incluirlo en el error', function (): void {
     $row = ['uuid' => PRIVATE_EMAIL, 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
     DB::table('failed_jobs')->insert($row);
