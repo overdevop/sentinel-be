@@ -37,6 +37,8 @@ it('impide omitir el filtro por organización', function (): void {
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
         // La auditoría solo añade filas, y rechaza las de otra organización (AuditTrailTest).
         'Modules/Identity/DatabaseAuditTrail.php usa DB::table',
+        // Lee un enum, no una tabla.
+        'Modules/Identity/Http/AuthorizeAccess.php usa from',
     ])
         ->and(ScopeBypass::methods('<?php Nota::query()->withoutGlobalScopes()->get(); $nota->saveQuietly();'))
         ->toBe(['withoutGlobalScopes', 'saveQuietly'])

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Contracts\CrossOrganizationAccess;
 use App\Modules\Identity\Contracts\MissingOrganizationContext;
 use App\Modules\Identity\Contracts\OrganizationContext;
+use App\Modules\Identity\Contracts\Permission;
 use App\Modules\Identity\Models\Membership;
 use App\Modules\Identity\Models\Organization;
 use App\Modules\Identity\Models\Status;
@@ -23,11 +25,11 @@ use Tests\Support\OrganizationNoteJob;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    Route::middleware(['api', 'auth', 'organization'])->prefix('api/v1/notas')->group(function (): void {
+    Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->prefix('api/v1/notas')->group(function (): void {
         Route::get('', fn () => OrganizationNote::query()->orderBy('text')->pluck('text'));
         Route::get('{note}', fn (OrganizationNote $note) => ['text' => $note->text]);
     });
-    Route::middleware(['api', 'auth'])->get('api/v1/sin-organizacion', fn () => OrganizationNote::query()->get());
+    Route::middleware(['api', ...Access::user()])->get('api/v1/sin-organizacion', fn () => OrganizationNote::query()->get());
 });
 
 /**

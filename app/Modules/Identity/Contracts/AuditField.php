@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Contracts;
 
+use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\Status;
 use Illuminate\Support\Str;
 
@@ -27,10 +28,9 @@ enum AuditField: string
         return match ($this) {
             self::ProjectId, self::UserId => Str::isUlid($value),
             self::Status => Status::tryFrom($value) !== null,
-            // Roles del ADR 0004.
-            self::PreviousRole, self::Role => in_array($value, ['organization_admin', 'tech_lead', 'developer', 'observer'], true),
+            self::PreviousRole, self::Role => Role::tryFrom($value) !== null,
             // Permisos que se conceden por proyecto, del ADR 0005. Los demás dependen del rol.
-            self::Permission => in_array($value, ['pr:diff:read', 'pipeline:logs:read'], true),
+            self::Permission => SensitivePermission::tryFrom($value) !== null,
         };
     }
 }

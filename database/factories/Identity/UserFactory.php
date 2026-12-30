@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Identity;
 
+use App\Modules\Identity\Models\PlatformAdministrator;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -33,6 +34,13 @@ final class UserFactory extends Factory
     public function withPassword(string $password = self::PASSWORD): static
     {
         return $this->state(['password' => $password]);
+    }
+
+    public function platformAdministrator(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            (new PlatformAdministrator)->user()->associate($user)->save();
+        });
     }
 
     public function inactive(): static

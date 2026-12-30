@@ -16,6 +16,8 @@ abstract class TestCase extends BaseTestCase
     {
         $app = TestApplication::create();
         $app->make(Kernel::class)->bootstrap();
+        // Argon2id con un coste mínimo: las pruebas inician sesión muchas veces.
+        $app->make('config')->set('hashing.argon', ['memory' => 1024, 'time' => 1, 'threads' => 1, 'verify' => true]);
         // Tabla ficticia para probar el aislamiento antes de que existan recursos reales.
         $app->afterResolving('migrator', fn (Migrator $migrator) => $migrator->path(__DIR__.'/Support/migrations'));
 

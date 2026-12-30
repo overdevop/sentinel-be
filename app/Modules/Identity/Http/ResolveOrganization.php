@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Http;
 use App\Http\Errors\ApiException;
 use App\Http\Errors\ErrorCode;
 use App\Modules\Identity\Contracts\OrganizationContext;
+use App\Modules\Identity\CurrentMembership;
 use App\Modules\Identity\Models\Membership;
 use App\Modules\Identity\Models\Organization;
 use App\Modules\Identity\Models\Status;
@@ -26,12 +27,17 @@ final class ResolveOrganization
 {
     private const string HEADER = 'X-Organization-Id';
 
-    public function __construct(private readonly OrganizationContext $context) {}
+    public function __construct(
+        private readonly OrganizationContext $context,
+        private readonly CurrentMembership $current,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user() ?? throw new ApiException(ErrorCode::Unauthenticated);
-        $this->context->enter($this->authorizedOrganization($user, $this->requestedOrganization($request)));
+        $membership = $this->activeMembership($user, $this->requestedOrganization($request));
+        $this->context->enter($membership->organization_id);
+        $this->current->set($membership->organization_id, $membership->role);
 
         return $next($request);
     }
@@ -48,15 +54,13 @@ final class ResolveOrganization
     }
 
     /** La respuesta no distingue entre una organización inexistente, ajena o inactiva y una membresía inactiva. */
-    private function authorizedOrganization(Authenticatable $user, string $organizationId): string
+    private function activeMembership(Authenticatable $user, string $organizationId): Membership
     {
-        $membership = Membership::query()
+        return Membership::query()
             ->where('user_id', $user->getAuthIdentifier())
             ->where('organization_id', $organizationId)
             ->where('status', Status::Active)
             ->whereHas('organization', fn (Builder $query) => $query->where('status', Status::Active))
-            ->first(['organization_id']);
-
-        return $membership->organization_id ?? throw new ApiException(ErrorCode::OrganizationAccessDenied);
+            ->first() ?? throw new ApiException(ErrorCode::OrganizationAccessDenied);
     }
 }

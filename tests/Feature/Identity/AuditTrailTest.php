@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Contracts\AuditAction;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
@@ -95,7 +96,7 @@ it('distingue a una persona de la consola, el sistema y alguien sin identificar'
 });
 
 it('correlaciona la acción con la solicitud', function (): void {
-    Route::get('/api/v1/prueba', fn () => audit(auditEvent()));
+    Route::middleware(Access::public())->get('/api/v1/prueba', fn () => audit(auditEvent()));
 
     $id = get('/api/v1/prueba')->assertOk()->headers->get('X-Request-Id');
 
@@ -250,14 +251,14 @@ it('no inicia la sesión si no se puede auditar', function (): void {
     $user = User::factory()->withPassword()->create();
     $browser = new Browser;
     breakAudit();
-    Route::middleware(['api', 'auth'])->get('/api/v1/prueba', fn () => 'ok');
+    Route::middleware(['api', ...Access::user()])->get('/api/v1/prueba', fn () => 'ok');
 
     $browser->login($user->email, UserFactory::PASSWORD)->assertInternalServerError();
     $browser->get('/api/v1/prueba')->assertUnauthorized();
 });
 
 it('cierra la sesión y lo confirma aunque no se pueda auditar', function (): void {
-    Route::middleware(['api', 'auth'])->get('/api/v1/prueba', fn () => 'ok');
+    Route::middleware(['api', ...Access::user()])->get('/api/v1/prueba', fn () => 'ok');
     $user = User::factory()->withPassword()->create();
     $browser = new Browser;
     $browser->login($user->email, UserFactory::PASSWORD)->assertNoContent();

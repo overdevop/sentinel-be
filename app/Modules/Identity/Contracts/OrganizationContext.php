@@ -22,6 +22,11 @@ final class OrganizationContext
         return $this->id ?? throw new MissingOrganizationContext;
     }
 
+    public function isDefined(): bool
+    {
+        return $this->id !== null;
+    }
+
     /** Indica si hay una organización activa distinta de la indicada. */
     public function excludes(?string $organizationId): bool
     {

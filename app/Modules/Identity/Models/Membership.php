@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $organization_id
  * @property string $user_id
  * @property Status $status
+ * @property Role $role
+ * @property-read User $user
+ * @property-read Organization $organization
  */
 #[UseFactory(MembershipFactory::class)]
 final class Membership extends Model
@@ -25,9 +28,9 @@ final class Membership extends Model
     /** @use HasFactory<MembershipFactory> */
     use HasFactory, HasUlids;
 
-    protected $attributes = ['status' => Status::Active->value];
+    protected $attributes = ['status' => Status::Active->value, 'role' => Role::Observer->value];
 
-    // La organización y el usuario se asignan con sus relaciones, nunca desde los datos de una solicitud.
+    // La organización, el usuario y el rol se asignan de forma explícita, nunca desde los datos de una solicitud.
     protected $fillable = [];
 
     /** @return BelongsTo<Organization, $this> */
@@ -45,6 +48,6 @@ final class Membership extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['status' => Status::class];
+        return ['status' => Status::class, 'role' => Role::class];
     }
 }
