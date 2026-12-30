@@ -29,6 +29,14 @@ it('procesa con Horizon el job de comprobación', function (): void {
     expect(Cache::get('comprobacion'))->toBeTrue();
 });
 
+it('Horizon atiende la cola configurada', function (): void {
+    $queue = config()->string('queue.connections.redis.queue');
+
+    expect($queue)->not->toBe('default')
+        ->and(config('horizon.defaults.general.queue'))->toBe([$queue])
+        ->and(config('horizon.waits'))->toBe(['redis:'.$queue => 60]);
+});
+
 it('avisa si ningún worker procesa el job', function (): void {
     Sleep::fake();
 

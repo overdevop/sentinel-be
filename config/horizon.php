@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+// La misma cola a la que config/queue.php envía los jobs: si no coinciden, nadie los procesa.
+$queue = env('REDIS_QUEUE', 'default');
+
 return [
     'use' => 'default',
     'prefix' => env('REDIS_PREFIX', 'sentinel-').'horizon:',
     'middleware' => [],
 
     // Segundos de espera a partir de los que una cola se considera demorada.
-    'waits' => ['redis:default' => 60],
+    'waits' => ['redis:'.$queue => 60],
 
     // Minutos que se conserva el historial en Redis.
     'trim' => [
@@ -27,7 +30,7 @@ return [
     'defaults' => [
         'general' => [
             'connection' => 'redis',
-            'queue' => ['default'],
+            'queue' => [$queue],
             'balance' => 'auto',
             'maxProcesses' => 3,
             'memory' => 128,
