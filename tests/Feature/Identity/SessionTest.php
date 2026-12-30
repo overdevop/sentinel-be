@@ -174,6 +174,23 @@ it('termina las sesiones abiertas al desactivar la cuenta', function (): void {
     $browser->get('/api/v1/prueba')->assertUnauthorized();
 });
 
+it('no recupera una sesión anterior al reactivar la cuenta', function (bool $usedWhileInactive): void {
+    [$user, $browser] = loggedIn();
+    $user->status = Status::Inactive;
+    $user->save();
+
+    if ($usedWhileInactive) {
+        $browser->get('/api/v1/prueba')->assertUnauthorized();
+    }
+
+    $user->status = Status::Active;
+    $user->save();
+
+    $browser->get('/api/v1/prueba')->assertUnauthorized();
+    $browser->login($user->email, UserFactory::PASSWORD)->assertNoContent();
+    $browser->get('/api/v1/prueba')->assertOk();
+})->with(['usada mientras estaba desactivada' => true, 'sin usar' => false]);
+
 it('termina las sesiones abiertas al cambiar o retirar la contraseña', function (?string $password): void {
     [$user, $browser] = loggedIn();
     $user->password = $password;

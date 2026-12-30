@@ -53,7 +53,7 @@ En desarrollo, el proxy publica solo `127.0.0.1:8080`. API (9000), servidor de A
 
 | Código | Cuándo |
 |---|---|
-| 401 | No hay sesión válida, o el usuario está desactivado |
+| 401 | No hay sesión válida, o el usuario está desactivado. Reactivarlo no recupera sus sesiones anteriores |
 | 419 | Falta el token CSRF o venció. El frontend obtiene uno nuevo y reintenta una sola vez |
 | 422 | Datos no válidos, incluidas las credenciales incorrectas |
 | 429 | Demasiados intentos |
