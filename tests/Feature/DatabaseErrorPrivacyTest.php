@@ -24,6 +24,9 @@ function failingQueries(): array
         'mezcla de ambos' => [fn () => DB::select("select * from no_existe where id = ? and email = '".PRIVATE_EMAIL."'", [987654])],
         'comilla escapada' => [fn () => DB::select("select * from no_existe where n = 'O''Higgins' and email = '".PRIVATE_EMAIL."'")],
         'texto sin cerrar' => [fn () => DB::select("select * from no_existe where email = '".PRIVATE_EMAIL)],
+        'comillas dobles' => [fn () => DB::select('select * from no_existe where email = "'.PRIVATE_EMAIL.'"')],
+        'comentario al principio' => [fn () => DB::select('/* '.PRIVATE_EMAIL.' */ select * from no_existe')],
+        'comentario de línea al principio' => [fn () => DB::select('-- '.PRIVATE_EMAIL."\nselect * from no_existe")],
         'comentario' => [fn () => DB::select('select * from no_existe /* '.PRIVATE_EMAIL.' */')],
     ];
 }
@@ -51,7 +54,6 @@ it('la excepción no contiene los valores de la consulta', function (Closure $qu
 
     expectWithoutPrivateData((string) $exception);
     expect($exception->getBindings())->toBe([])
-        ->and($exception->getSql())->toContain('no_existe')
         ->and($exception->errorInfo[1] ?? null)->toBeInt();
 })->with(failingQueries());
 

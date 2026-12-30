@@ -70,14 +70,9 @@ trait WithoutQueryValues
      */
     private static function withoutLiterals(string $sql): string
     {
-        $end = strcspn($sql, self::LITERAL_QUOTES.'#');
+        // Las comillas dobles delimitan nombres en SQLite, pero también admite textos entre ellas.
+        $visible = (string) preg_replace('~[\'"#].*|/\*.*|--.*~s', '…', $sql, 1);
 
-        foreach (['/*', '--'] as $comment) {
-            $end = min($end, strpos($sql, $comment) ?: $end);
-        }
-
-        $visible = (string) preg_replace('/(?<![\w`"])\d[\w.]*/', '?', substr($sql, 0, $end));
-
-        return $end < strlen($sql) ? $visible.'…' : $visible;
+        return (string) preg_replace('/(?<![\w`])\d[\w.]*/', '?', $visible);
     }
 }
