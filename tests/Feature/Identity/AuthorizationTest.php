@@ -264,9 +264,13 @@ it('declara en cada ruta el acceso que indica el contrato', function (): void {
 
     foreach ($routes as $route) {
         $access = app(DenyUndeclaredAccess::class)->accessOf($route);
-        $key = $route->methods()[0].' /'.preg_replace('/\{\w+}/', '{}', $route->uri());
-        expect($documented)->toHaveKey($key)
-            ->and($access)->not->toBeNull()
-            ->and(explode(',', $documented[$key])[0])->toBe($names[(string) $access] ?? $access);
+
+        // Laravel añade HEAD a toda ruta GET.
+        foreach (array_diff($route->methods(), in_array('GET', $route->methods(), true) ? ['HEAD'] : []) as $method) {
+            $key = $method.' /'.preg_replace('/\{\w+}/', '{}', $route->uri());
+            expect($documented)->toHaveKey($key)
+                ->and($access)->not->toBeNull()
+                ->and(explode(',', $documented[$key])[0])->toBe($names[(string) $access] ?? $access);
+        }
     }
 });

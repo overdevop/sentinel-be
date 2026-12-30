@@ -58,7 +58,19 @@ final class Browser
      */
     public function post(string $uri, array $data = [], array $headers = []): TestResponse
     {
-        return $this->send('POST', $uri, $data, ['X-XSRF-TOKEN' => $this->cookies['XSRF-TOKEN'] ?? '', ...$headers]);
+        return $this->request('POST', $uri, $data, $headers);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  En una lectura se envía en la dirección
+     * @param  array<string, string>  $headers
+     * @return TestResponse<Response>
+     */
+    public function request(string $method, string $uri, array $data = [], array $headers = []): TestResponse
+    {
+        return $method === 'GET'
+            ? $this->send($method, $data === [] ? $uri : $uri.'?'.http_build_query($data), [], $headers)
+            : $this->send($method, $uri, $data, ['X-XSRF-TOKEN' => $this->cookies['XSRF-TOKEN'] ?? '', ...$headers]);
     }
 
     public function cookie(string $name): ?string

@@ -80,6 +80,8 @@ composer test:integration
 docker compose -f compose.testing.yaml down
 ```
 
+Todo endpoint con datos de una organización debe pasar la [suite de aislamiento](tests/README.md).
+
 ### Sesión
 
 El navegador se autentica con una cookie, no con un token ([ADR 0002](docs/adr/0002-sesion-web-mismo-origen.md)). En producción:
