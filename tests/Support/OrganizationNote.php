@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $organization_id
  * @property string $text
+ * @property int $position
  */
 final class OrganizationNote extends Model
 {
