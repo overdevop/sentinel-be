@@ -41,9 +41,11 @@ Una consulta que no esté limitada a la organización no se ejecuta, tampoco con
 
 - `insert` acepta varias filas si todas indican la organización actual y tienen las mismas columnas.
 - `update`, `delete`, `forceDelete` e `increment` masivos solo afectan a la organización actual.
-- `upsert`, `updateOrInsert`, `insertUsing`, `updateFrom`, `truncate`, `fromQuery` y las escrituras con `join` se rechazan, porque no se puede comprobar cada registro.
+- `upsert`, `updateOrInsert`, `insertUsing`, `updateFrom`, `truncate` y `fromQuery` se rechazan, porque no se puede comprobar cada registro.
+- Los `join` se rechazan, también al leer, porque el filtro no limita la otra tabla. Esto incluye `belongsToMany` y las relaciones `through`.
+- Una subconsulta, `union` o `whereHas` solo se admite si parte de otro modelo con `BelongsToOrganization`. Se rechazan los closures sobre una tabla y las relaciones con modelos sin filtro, como `User`. Cargarlas con `with()` sí funciona.
 
-El SQL directo (`DB::table()`, `DB::select()`) y las reglas `exists` y `unique` no pasan por el filtro. Una prueba de arquitectura los rechaza en `app/`: cada excepción se añade allí de forma explícita, con su prueba de aislamiento. Al leer con un `join`, filtra también la otra tabla.
+El SQL directo (`DB::table()`, `DB::select()`, `whereRaw()`), los `join` desde un modelo sin filtro y las reglas `exists` y `unique` no pasan por esta protección. Una prueba de arquitectura los rechaza en `app/`: cada excepción se añade allí de forma explícita, con su prueba de aislamiento.
 
 `Membership` no usa el filtro porque sirve para decidir el acceso. Consúltala siempre por usuario o por organización.
 

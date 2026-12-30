@@ -37,6 +37,29 @@ final class OrganizationQuery extends Builder
         return new Builder($this->connection, $this->grammar, $this->processor);
     }
 
+    /** Un grupo de condiciones conserva esta protección: también puede contener subconsultas. */
+    public function forNestedWhere(): self
+    {
+        $query = new self($this->connection, $this->grammar, $this->processor);
+        $query->from = $this->from;
+
+        return $query;
+    }
+
+    public function union($query, $all = false)
+    {
+        $this->ensureSubqueryConfined($query);
+
+        return parent::union($query, $all);
+    }
+
+    public function addWhereExistsQuery(Builder $query, $boolean = 'and', $not = false)
+    {
+        $this->ensureSubqueryConfined($query);
+
+        return parent::addWhereExistsQuery($query, $boolean, $not);
+    }
+
     /** También cubre get(), cursor(), los agregados y el uso como subconsulta. */
     public function toSql()
     {
@@ -55,7 +78,7 @@ final class OrganizationQuery extends Builder
     /** @param  array<string, mixed>  $values */
     public function update(array $values)
     {
-        $this->ensureWritable();
+        $this->ensureConfined();
 
         foreach ($values as $column => $value) {
             if (preg_match('/(\A|\.)organization_id\b/i', $column) === 1 && $value !== $this->currentOrganization()) {
@@ -69,7 +92,7 @@ final class OrganizationQuery extends Builder
     public function delete($id = null)
     {
         // Con un identificador, Laravel añade la condición después de esta comprobación: queda unida por un AND.
-        $this->ensureWritable();
+        $this->ensureConfined();
 
         return parent::delete($id);
     }
@@ -164,20 +187,42 @@ final class OrganizationQuery extends Builder
         throw UnsafeOrganizationQuery::unsupported(__FUNCTION__);
     }
 
-    private function ensureWritable(): void
+    protected function whereSub($column, $operator, $callback, $boolean)
     {
-        $this->ensureConfined();
+        $this->ensureSubqueryConfined($callback);
 
-        // Con un join se podrían modificar filas de otra tabla.
-        if ($this->joins !== null && $this->joins !== []) {
-            throw UnsafeOrganizationQuery::unconfined();
+        return parent::whereSub($column, $operator, $callback, $boolean);
+    }
+
+    /** @return array<mixed> */
+    protected function parseSub($query)
+    {
+        $this->ensureSubqueryConfined($query);
+
+        return parent::parseSub($query);
+    }
+
+    /** Solo admite otro modelo de la organización. Un closure, SQL en texto o un modelo sin filtro pueden leer cualquier tabla. */
+    private function ensureSubqueryConfined(mixed $query): void
+    {
+        $query = $query instanceof OrganizationBuilder ? $query->toBase() : $query;
+
+        if (! $query instanceof self) {
+            throw UnsafeOrganizationQuery::subquery();
         }
+
+        $query->ensureConfined();
     }
 
     private function ensureConfined(): void
     {
         // Podrían añadir condiciones justo antes de ejecutar.
         $this->applyBeforeQueryCallbacks();
+
+        // El filtro solo limita la tabla principal, no las que añade un join.
+        if ($this->joins !== null && $this->joins !== []) {
+            throw UnsafeOrganizationQuery::unsupported('join');
+        }
 
         if (! $this->isConfinedTo($this->currentOrganization())) {
             throw UnsafeOrganizationQuery::unconfined();
