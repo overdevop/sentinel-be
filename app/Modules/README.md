@@ -23,6 +23,7 @@ Usa solo las carpetas que el módulo necesite:
 app/Modules/Identity/
 ├── Contracts/   API pública del módulo para los demás
 ├── Actions/     casos de uso
+├── Console/     comandos, que registra el proveedor del módulo
 ├── Models/
 └── Http/        controladores, solicitudes y recursos
 ```
