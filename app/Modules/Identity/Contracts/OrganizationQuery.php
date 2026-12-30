@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Contracts;
 
 use Closure;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\Grammar;
+use Illuminate\Database\Query\Processors\Processor;
 use Illuminate\Support\Collection;
 
 /**
@@ -16,6 +19,16 @@ use Illuminate\Support\Collection;
  */
 final class OrganizationQuery extends Builder
 {
+    /** Una subconsulta se convierte en SQL al añadirla: la consulta no sirve para otra organización. */
+    private readonly string $organization;
+
+    public function __construct(ConnectionInterface $connection, ?Grammar $grammar = null, ?Processor $processor = null)
+    {
+        parent::__construct($connection, $grammar, $processor);
+
+        $this->organization = app(OrganizationContext::class)->id();
+    }
+
     /** Limita la consulta. Agrupa las condiciones previas para que ningún OR, tampoco en SQL directo, evite el filtro. */
     public function confine(): void
     {
@@ -44,6 +57,13 @@ final class OrganizationQuery extends Builder
         $query->from = $this->from;
 
         return $query;
+    }
+
+    public function addNestedWhereQuery($query, $boolean = 'and')
+    {
+        $this->currentOrganization();
+
+        return parent::addNestedWhereQuery($query, $boolean);
     }
 
     public function union($query, $all = false)
@@ -203,8 +223,9 @@ final class OrganizationQuery extends Builder
     }
 
     /** Solo admite otro modelo de la organización. Un closure, SQL en texto o un modelo sin filtro pueden leer cualquier tabla. */
-    private function ensureSubqueryConfined(mixed $query): void
+    public function ensureSubqueryConfined(mixed $query): void
     {
+        $this->currentOrganization();
         $query = $query instanceof OrganizationBuilder ? $query->toBase() : $query;
 
         if (! $query instanceof self) {
@@ -264,7 +285,11 @@ final class OrganizationQuery extends Builder
 
     private function currentOrganization(): string
     {
-        return app(OrganizationContext::class)->id();
+        if (app(OrganizationContext::class)->id() !== $this->organization) {
+            throw UnsafeOrganizationQuery::anotherOrganization();
+        }
+
+        return $this->organization;
     }
 
     private function organizationColumn(): string
