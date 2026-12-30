@@ -48,7 +48,8 @@ it('no encuentra problemas de aislamiento', function (): void {
 });
 
 it('reconoce todos los métodos de una ruta nueva con datos de una organización', function (): void {
+    $before = organizationRoutes();
     Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->match(['GET', 'PUT', 'PATCH'], '/api/v1/nueva/{id}', fn () => []);
 
-    expect(organizationRoutes())->toBe(['GET /api/v1/nueva/{id}', 'PUT /api/v1/nueva/{id}', 'PATCH /api/v1/nueva/{id}']);
+    expect(array_values(array_diff(organizationRoutes(), $before)))->toBe(['GET /api/v1/nueva/{id}', 'PUT /api/v1/nueva/{id}', 'PATCH /api/v1/nueva/{id}']);
 });

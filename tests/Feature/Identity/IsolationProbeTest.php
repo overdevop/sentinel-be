@@ -177,6 +177,26 @@ it('comprueba que no se pueda crear ni listar en un proyecto sin asignar', funct
     'listar' => ['GET', '{project}/notas', []],
 ]);
 
+it('comprueba que el acceso a un proyecto asignado no alcance a los demás', function (string $method, Closure $action, string $problem): void {
+    noteRoute($method, '{project}/notas/{id}', function (Request $request, string $project, string $id) use ($action): mixed {
+        app(AccessPolicy::class)->authorizeInProject(Permission::MemberManage, $project);
+        $note = OrganizationNote::query()->where('text', 'like', $project.'/%')->findOrFail($id);
+
+        return $action($request, $note);
+    });
+
+    expect(problemsOf($method, '{project}/notas/{id}', perProject: true))->toBe([$problem]);
+})->with([
+    'lectura' => ['GET', fn (Request $request, OrganizationNote $note) => OrganizationNote::query()->get(), 'el acceso legítimo muestra datos de un proyecto sin asignar'],
+    'modificación' => ['PATCH', function (Request $request, OrganizationNote $note): array {
+        OrganizationNote::query()->update(['text' => 'cambiado']);
+
+        return ['ok' => true];
+    }, 'el acceso legítimo modifica datos de un proyecto sin asignar'],
+    'lectura de otra organización' => ['GET', fn (Request $request, OrganizationNote $note) => DB::table('organization_notes')
+        ->where('organization_id', '<>', $note->organization_id)->get(), 'el acceso legítimo muestra datos de otra organización'],
+]);
+
 it('exige indicar el proyecto al comprobar una creación', function (): void {
     problemsOf('POST', 'notas', perProject: true);
 })->throws(LogicException::class, '{project}');

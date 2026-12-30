@@ -105,8 +105,9 @@ final class IsolationProbe
             $this->hides($foreign, $own, $this->browser($user), $a, $case, mayCreate: true);
         }
 
-        if ($perProject) {
-            $hidden = $this->record($a, $unassigned);
+        $hidden = $perProject ? $this->record($a, $unassigned) : null;
+
+        if ($hidden !== null) {
             $this->project = $unassigned;
             $browser = $this->browser($member);
             $this->hides($hidden, $own, $browser, $a, 'un proyecto sin asignar', mayCreate: false);
@@ -120,9 +121,14 @@ final class IsolationProbe
 
         // Al final, porque puede eliminar el registro. Sin este control, un endpoint que siempre falla parecería aislado.
         $others = fn (): array => array_filter($this->rows($own), fn (array $row): bool => $row['organization_id'] !== $a->id);
+        $unassignedRow = fn (): ?array => $hidden === null ? null : $this->rows($own)[self::key($hidden)] ?? null;
         $before = $others();
+        $hiddenBefore = $unassignedRow();
         $response = $this->send($this->browser($member), $a->id, $own);
         $this->expect($others() === $before, 'el acceso legítimo modifica datos de otra organización');
+        $this->expect($unassignedRow() === $hiddenBefore, 'el acceso legítimo modifica datos de un proyecto sin asignar');
+        $this->expect(! self::mentions($response, $foreign, $own), 'el acceso legítimo muestra datos de otra organización');
+        $this->expect($hidden === null || ! self::mentions($response, $hidden, $own), 'el acceso legítimo muestra datos de un proyecto sin asignar');
         $this->expect($response->isSuccessful(), "el acceso legítimo responde {$response->getStatusCode()}");
         $this->expect(! $this->listing || self::mentions($response, $own, $foreign), 'la lista no incluye el registro propio');
     }

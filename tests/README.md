@@ -36,7 +36,7 @@ Agrega una entrada en `isolatedEndpoints()` por cada método de la ruta:
 | `organizationId` u `organization_id` en la solicitud | Sin efecto |
 | Acceso legítimo | 2xx, y la lista incluye el registro propio |
 
-Además, ningún intento rechazado puede modificar datos, tampoco de la propia organización, aunque la respuesta sea la esperada. El acceso legítimo no puede cambiar los de otra. Se compara la tabla completa del registro.
+Además, ningún intento rechazado puede modificar datos, tampoco de la propia organización, aunque la respuesta sea la esperada. El acceso legítimo no puede mostrar ni cambiar los de otra organización ni los de un proyecto sin asignar. Se compara la tabla completa del registro.
 
 ### Límites
 
