@@ -132,14 +132,39 @@ it('deniega una ruta que no comprueba su acceso', function (Closure $configure):
 ]);
 
 /** @param list<string> $excluded */
-it('no concede acceso si la ruta excluye la sesión o la organización', function (array $excluded): void {
+it('no concede acceso si la ruta excluye la sesión o la organización', function (array $excluded, int $anonymous, int $authenticated): void {
     Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->withoutMiddleware($excluded)
         ->get('/api/v1/prueba', fn () => ['dato' => 'privado']);
 
-    $response = (new Browser)->get('/api/v1/prueba');
+    $member = memberWith(Role::OrganizationAdmin);
+    $headers = ['X-Organization-Id' => $member->organization_id];
 
-    expect($response->isSuccessful())->toBeFalse()->and($response->getContent())->not->toContain('privado');
-})->with([[['auth']], [['organization']], [['auth', 'organization']]]);
+    foreach ([[new Browser, $anonymous], [browserFor($member->user), $authenticated]] as [$browser, $status]) {
+        $response = $browser->get('/api/v1/prueba', $headers)->assertStatus($status);
+
+        expect($response->getContent())->not->toContain('privado')
+            ->and($response->json('error.code'))->toBe($status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN');
+    }
+})->with([
+    'organización' => [['organization'], 401, 403],
+    'sesión y organización' => [['auth', 'organization'], 403, 403],
+]);
+
+it('exige la sesión y la membresía aunque la ruta excluya la autenticación', function (): void {
+    Route::middleware(['api', ...Access::permission(Permission::CatalogRead)])->withoutMiddleware('auth')->get('/api/v1/prueba', fn () => ['dato' => 'privado']);
+    $member = memberWith(Role::Observer);
+    $other = memberWith(Role::Observer);
+    $headers = ['X-Organization-Id' => $member->organization_id];
+
+    (new Browser)->get('/api/v1/prueba', $headers)->assertUnauthorized();
+    browserFor($other->user)->get('/api/v1/prueba', $headers)->assertForbidden()->assertJsonPath('error.code', 'ORGANIZATION_ACCESS_DENIED');
+});
+
+it('deniega un permiso sin una organización activa', function (): void {
+    app(CurrentMembership::class)->set('a', Role::OrganizationAdmin);
+
+    expect(app(AccessPolicy::class)->allows(Permission::CatalogRead))->toBeFalse();
+});
 
 it('no aplica el rol de una organización en otra', function (): void {
     Route::middleware(['api', ...Access::permission(Permission::MemberRead)])->get('/api/v1/prueba', fn () => []);

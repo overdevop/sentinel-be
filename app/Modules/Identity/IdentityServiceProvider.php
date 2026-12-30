@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Contracts\ProjectAccess;
 use App\Modules\Identity\Http\DenyUndeclaredAccess;
@@ -25,6 +26,7 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(AuditTrail::class, DatabaseAuditTrail::class);
         // Una instancia por solicitud o job: Laravel la descarta entre uno y otro.
         $this->app->scoped(OrganizationContext::class);
         $this->app->scoped(CurrentMembership::class);
