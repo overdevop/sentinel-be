@@ -33,7 +33,7 @@ El aislamiento sigue el [ADR 0003](../../docs/adr/0003-aislamiento-por-organizac
 
 1. La tabla lleva `organization_id` obligatorio y claves foráneas compuestas hacia otras tablas de la organización.
 2. El modelo usa `BelongsToOrganization`. Las consultas se filtran y las escrituras se comprueban. Sin organización se lanza un error. Para guardar o eliminar un modelo, no omitas `organization_id` al leerlo: sin esa columna se rechaza.
-3. La ruta declara su acceso con `Access::permission(...)`, que incluye la sesión y la organización. Una ruta sin acceso declarado responde 403.
+3. La ruta declara su acceso con `Access::permission(...)`, que incluye la sesión y la organización. Una ruta que no comprueba su acceso responde 403, también si queda fuera de los grupos `api` y `web` o si excluye el middleware.
 4. Los datos de un proyecto se autorizan, además, con `AccessPolicy::authorizeInProject()`, y los logs y diffs con `authorizeSensitive()`.
 5. Un job implementa `OrganizationJob` y recibe identificadores, no modelos. Un comando usa `OrganizationContext::run()`.
 

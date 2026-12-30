@@ -6,6 +6,7 @@ namespace App\Modules\Identity;
 
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Contracts\ProjectAccess;
+use App\Modules\Identity\Http\DenyUndeclaredAccess;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Auth\EloquentUserProvider;
@@ -13,8 +14,10 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +34,7 @@ final class IdentityServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Bus::pipeThrough([RunInOrganization::class]);
+        Event::listen(RouteMatched::class, DenyUndeclaredAccess::class);
 
         // Una cuenta desactivada o sin activar no existe para la autenticación. Como la cuenta se consulta en cada
         // solicitud, desactivarla también termina sus sesiones abiertas.

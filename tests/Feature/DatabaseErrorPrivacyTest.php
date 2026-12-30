@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Database\QueryOperation;
 use App\Database\SqliteConnection;
+use App\Modules\Identity\Contracts\Access;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,10 +103,10 @@ it('el registro permite localizar el fallo sin los valores', function (Closure $
     config()->set('logging.channels.single.path', $log);
     config()->set('logging.default', 'single');
     // También cuando el código envuelve el error original.
-    Route::get('/api/v1/prueba', function () use ($query): never {
+    Route::middleware(Access::public())->get('/api/v1/prueba', function () use ($query): never {
         throw new RuntimeException('No se pudo completar', previous: failureOf($query));
     });
-    Route::get('/api/v1/directo', $query);
+    Route::middleware(Access::public())->get('/api/v1/directo', $query);
 
     $wrapped = get('/api/v1/prueba')->assertInternalServerError()->json('error.requestId');
     $direct = get('/api/v1/directo')->assertInternalServerError()->json('error.requestId');
