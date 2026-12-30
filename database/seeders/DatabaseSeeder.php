@@ -17,6 +17,9 @@ use RuntimeException;
 /**
  * Datos ficticios para el entorno local. Repetirlo devuelve estas cuentas a su estado inicial, sin tocar las demás.
  *
+ * Una cuenta u organización es suya solo si coinciden el identificador reservado y el correo o el nombre. Ante cualquier
+ * otra coincidencia, o si la cuenta administra la plataforma, falla y no cambia nada.
+ *
  * No crea un administrador de plataforma: impediría inicializar el primero.
  */
 final class DatabaseSeeder extends Seeder
@@ -24,6 +27,13 @@ final class DatabaseSeeder extends Seeder
     private const string NORTH = '01jex0rg00000000000000000a';
 
     private const string SOUTH = '01jex0rg00000000000000000b';
+
+    /** Final del identificador reservado de cada cuenta. No lo cambies: así se reconocen las ya creadas. */
+    private const array ACCOUNTS = [
+        'administracion.norte' => '01', 'liderazgo.norte' => '02', 'desarrollo.norte' => '03', 'observacion.norte' => '04',
+        'administracion.sur' => '05', 'liderazgo.sur' => '06', 'desarrollo.sur' => '07', 'observacion.sur' => '08',
+        'ambas' => '09', 'usuario.inactivo' => '10', 'membresia.inactiva' => '11',
+    ];
 
     public function run(): void
     {
@@ -59,7 +69,12 @@ final class DatabaseSeeder extends Seeder
 
     private function organization(string $id, string $name): Organization
     {
-        $organization = Organization::query()->find($id) ?? new Organization;
+        $organization = Organization::query()->lockForUpdate()->find($id) ?? new Organization;
+
+        if ($organization->exists && $organization->name !== $name) {
+            throw $this->conflict("la organización {$id}");
+        }
+
         $organization->id = $id;
         $organization->name = $name;
         $organization->status = Status::Active;
@@ -71,13 +86,27 @@ final class DatabaseSeeder extends Seeder
     private function user(string $account, #[\SensitiveParameter] string $password, Status $status = Status::Active): User
     {
         // example.com está reservado para ejemplos: no pertenece a nadie.
-        $user = User::query()->firstOrNew(['email' => "{$account}@example.com"]);
+        $email = "{$account}@example.com";
+        $id = '01jexvsrdem0000000000000'.self::ACCOUNTS[$account];
+        $user = User::query()->where('id', $id)->orWhere('email', $email)->lockForUpdate()->first() ?? new User;
+
+        if ($user->exists && ($user->id !== $id || $user->email !== $email || $user->isPlatformAdministrator())) {
+            throw $this->conflict("la cuenta {$email}");
+        }
+
+        $user->id = $id;
+        $user->email = $email;
         $user->name = 'Demo '.Str::headline(str_replace('.', ' ', $account));
         $user->status = $status;
         $user->password = $password;
         $user->save();
 
         return $user;
+    }
+
+    private function conflict(string $subject): RuntimeException
+    {
+        return new RuntimeException("No se cambió nada: {$subject} ya existe y no es un dato ficticio que se pueda restaurar.");
     }
 
     private function member(User $user, Organization $organization, Role $role, Status $status = Status::Active): void
