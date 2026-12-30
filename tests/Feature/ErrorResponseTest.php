@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Errors\ApiException;
 use App\Http\Errors\ErrorCode;
+use App\Modules\Identity\Contracts\Access;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
@@ -19,7 +20,7 @@ use function Pest\Laravel\post;
 
 function throwOnRequest(Closure $exception): void
 {
-    Route::get('/api/v1/prueba', fn () => throw $exception());
+    Route::middleware(Access::public())->get('/api/v1/prueba', fn () => throw $exception());
 }
 
 function databaseFailure(int $driverCode): QueryException
@@ -95,7 +96,7 @@ it('indica los campos no válidos', function (): void {
 });
 
 it('indica cuánto esperar al superar el límite de solicitudes', function (): void {
-    Route::get('/api/v1/prueba', fn () => 'ok')->middleware('throttle:1,1');
+    Route::middleware([...Access::public(), 'throttle:1,1'])->get('/api/v1/prueba', fn () => 'ok');
     get('/api/v1/prueba')->assertOk();
 
     $response = get('/api/v1/prueba')->assertTooManyRequests();
@@ -105,7 +106,7 @@ it('indica cuánto esperar al superar el límite de solicitudes', function (): v
 });
 
 it('responde a un método no permitido', function (): void {
-    Route::get('/api/v1/prueba', fn () => 'ok');
+    Route::middleware(Access::public())->get('/api/v1/prueba', fn () => 'ok');
 
     post('/api/v1/prueba')->assertStatus(405)->assertJsonPath('error.code', 'METHOD_NOT_ALLOWED')->assertHeader('Allow');
 });
@@ -115,7 +116,7 @@ it('permite localizar el error en el registro, sin los valores de la consulta', 
     config()->set('logging.channels.single.path', $log);
     config()->set('logging.default', 'single');
 
-    Route::get('/api/v1/prueba', fn () => DB::select('select * from no_existe where email = ?', ['persona@example.com']));
+    Route::middleware(Access::public())->get('/api/v1/prueba', fn () => DB::select('select * from no_existe where email = ?', ['persona@example.com']));
 
     $id = get('/api/v1/prueba')->assertInternalServerError()->json('error.requestId');
     $content = (string) file_get_contents((string) $log);

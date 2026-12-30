@@ -6,38 +6,41 @@ namespace App\Modules\Identity\Http;
 
 use App\Http\Errors\ApiException;
 use App\Http\Errors\ErrorCode;
-use Closure;
-use Illuminate\Http\Request;
+use App\Modules\Identity\Contracts\Access;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Route;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Routing\Router;
 
-/** Deniega toda ruta que no declare su acceso con la clase Access. */
-final class DenyUndeclaredAccess
+/**
+ * Deniega toda ruta que no compruebe un acceso de la clase Access.
+ *
+ * Se ejecuta al elegir la ruta y no como middleware, porque una ruta puede quedar fuera de los grupos o excluirlo.
+ */
+final readonly class DenyUndeclaredAccess
 {
     /** Rutas de paquetes, que no pueden declararlo. */
     private const array PUBLIC_ROUTES = ['sanctum.csrf-cookie'];
 
-    public function handle(Request $request, Closure $next): Response
-    {
-        $route = $request->route();
+    public function __construct(private Router $router) {}
 
-        if (! $route instanceof Route || self::accessOf($route) === null) {
+    public function handle(RouteMatched $event): void
+    {
+        if ($this->accessOf($event->route) === null) {
             throw new ApiException(ErrorCode::Forbidden);
         }
-
-        return $next($request);
     }
 
-    /** Acceso declarado, o null si falta. */
-    public static function accessOf(Route $route): ?string
+    /** Acceso que se comprobará al ejecutar la ruta, o null si no se comprueba ninguno. */
+    public function accessOf(Route $route): ?string
     {
         if (in_array($route->getName(), self::PUBLIC_ROUTES, true)) {
-            return 'public';
+            return Access::PUBLIC;
         }
 
-        foreach ($route->gatherMiddleware() as $middleware) {
-            if (is_string($middleware) && str_starts_with($middleware, 'access:')) {
-                return substr($middleware, strlen('access:'));
+        // Los middleware efectivos: sin los que la ruta excluye.
+        foreach ($this->router->gatherRouteMiddleware($route) as $middleware) {
+            if (is_string($middleware) && str_starts_with($middleware, AuthorizeAccess::class.':')) {
+                return substr($middleware, strlen(AuthorizeAccess::class.':'));
             }
         }
 
