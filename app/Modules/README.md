@@ -34,3 +34,28 @@ app/Modules/Identity/
 - Las dependencias entre módulos no forman ciclos.
 
 `tests/Architecture` comprueba la primera regla de forma automática.
+
+## Auditoría
+
+Un módulo registra una acción con `Identity\Contracts\AuditTrail`, sin conocer dónde se guarda:
+
+```php
+DB::transaction(function () use ($membership, $actor): void {
+    $membership->save();
+
+    $this->audit->record(new AuditEvent(
+        actor: AuditActor::user($actor->id),
+        action: 'membership.role_changed',
+        organizationId: $membership->organization_id,
+        entityType: 'membership',
+        entityId: $membership->id,
+        metadata: ['previousRole' => 'viewer', 'role' => 'developer'],
+    ));
+});
+```
+
+- **Misma transacción:** si la operación se revierte, no queda un registro de éxito. Si no se puede auditar, la operación falla.
+- **Actor explícito:** `user`, `anonymous`, `console` o `system`. En un job originado por una persona, el actor es esa persona.
+- **Metadatos:** solo las claves de `AuditField`, con identificadores o códigos propios. Para añadir una, define también qué valores acepta. Nunca texto libre.
+- **Correlación:** el identificador de la solicitud se añade solo, también en los jobs que origina.
+- **Solo añadir:** la base de datos rechaza modificar o eliminar un registro.

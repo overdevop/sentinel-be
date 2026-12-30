@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Auth\EloquentUserProvider;
@@ -17,6 +18,11 @@ use Illuminate\Support\ServiceProvider;
 
 final class IdentityServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(AuditTrail::class, DatabaseAuditTrail::class);
+    }
+
     public function boot(): void
     {
         // Una cuenta desactivada o sin activar no existe para la autenticación. Como la cuenta se consulta en cada

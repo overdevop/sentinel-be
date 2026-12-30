@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AssignRequestId;
+use App\Modules\Identity\Contracts\AuditActor;
+use App\Modules\Identity\Contracts\AuditEvent;
+use App\Modules\Identity\Contracts\AuditTrail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -9,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -26,6 +31,16 @@ final class IntegrationProbeJob implements ShouldQueue
     public function handle(): void
     {
         Cache::put($this->key, 'procesado', 60);
+    }
+}
+
+final class AuditingJob implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(AuditTrail $audit): void
+    {
+        $audit->record(new AuditEvent(AuditActor::system(), 'prueba.realizada', null, 'prueba', null));
     }
 }
 
@@ -75,4 +90,15 @@ it('procesa un job desde la cola de Redis', function (): void {
     Artisan::call('queue:work', ['--once' => true]);
 
     expect(Cache::get('job'))->toBe('procesado')->and(Queue::size())->toBe(0);
+});
+
+it('un job audita con el identificador de la solicitud que lo originó', function (): void {
+    $id = AssignRequestId::current();
+    dispatch(new AuditingJob)->beforeCommit();
+    // El worker es otro proceso: no comparte el contexto de la solicitud.
+    Context::flush();
+
+    Artisan::call('queue:work', ['--once' => true]);
+
+    expect(DB::table('audit_entries')->value('correlation_id'))->toBe($id);
 });
