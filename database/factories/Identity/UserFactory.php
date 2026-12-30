@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 final class UserFactory extends Factory
 {
+    public const string PASSWORD = 'clave-ficticia-de-ejemplo';
+
     protected $model = User::class;
 
     /** @return array<string, mixed> */
@@ -25,6 +27,12 @@ final class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'status' => Status::Active,
         ];
+    }
+
+    /** Cuenta activada, con una contraseña ficticia. */
+    public function withPassword(string $password = self::PASSWORD): static
+    {
+        return $this->state(['password' => $password]);
     }
 
     public function inactive(): static

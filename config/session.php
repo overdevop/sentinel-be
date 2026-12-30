@@ -6,6 +6,8 @@ declare(strict_types=1);
 return [
     'driver' => env('SESSION_DRIVER', 'redis'),
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // Duración máxima en minutos desde el inicio de sesión, aunque haya actividad.
+    'max_lifetime' => 720,
     'expire_on_close' => false,
     'encrypt' => (bool) env('SESSION_ENCRYPT', true),
     'files' => storage_path('framework/sessions'),
