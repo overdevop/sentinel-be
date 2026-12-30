@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Symfony\Component\Finder\Finder;
 use Tests\Support\ModuleBoundaries;
 use Tests\Support\ScopeBypass;
 
@@ -17,6 +18,13 @@ it('usa env() solo en la configuración', function (): void {
     expect(['env'])->not->toBeUsedIn('App');
 });
 
+it('escribe la auditoría en un solo lugar', function (): void {
+    $files = Finder::create()->files()->name('*.php')->in(dirname(__DIR__, 2).'/app')->contains('audit_entries');
+
+    expect(array_values(array_map(fn (SplFileInfo $file): string => $file->getFilename(), iterator_to_array($files))))
+        ->toBe(['DatabaseAuditTrail.php']);
+});
+
 it('impide que un módulo use clases internas de otro', function (): void {
     expect(ModuleBoundaries::violationsIn(dirname(__DIR__, 2).'/app/Modules'))->toBe([]);
 });
@@ -27,6 +35,8 @@ it('impide omitir el filtro por organización', function (): void {
         // La propia protección.
         'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',
+        // La auditoría solo añade filas, y rechaza las de otra organización (AuditTrailTest).
+        'Modules/Identity/DatabaseAuditTrail.php usa DB::table',
         // Lee un enum, no una tabla.
         'Modules/Identity/Http/AuthorizeAccess.php usa from',
     ])
