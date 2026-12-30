@@ -90,6 +90,25 @@ El navegador se autentica con una cookie, no con un token ([ADR 0002](docs/adr/0
 - Define en `SANCTUM_STATEFUL_DOMAINS` el dominio público, con su puerto si no es el habitual. Desde otro origen la sesión no se reconoce.
 - Conserva `APP_KEY` en secreto: cifra las cookies y las sesiones.
 
+### Primer administrador
+
+Una instalación nueva no tiene cuentas ni credenciales predeterminadas. Crea el primer administrador de plataforma desde la consola, que pide el nombre, el correo y la contraseña sin mostrarla:
+
+```bash
+docker compose exec api php artisan sentinel:create-platform-admin
+```
+
+En un despliegue automatizado, la contraseña se lee de un archivo de secreto con `--password-file=/run/secrets/admin` o de la entrada estándar con `--password-file=-`, nunca de un argumento:
+
+```bash
+docker compose exec -T api php artisan sentinel:create-platform-admin \
+  --name='Nombre' --email=persona@example.com --password-file=- < archivo-con-la-contraseña
+```
+
+La contraseña debe tener entre 15 y 128 caracteres y no figurar entre las más comunes. El comando se niega a ejecutarse si ya existe un administrador de plataforma, y la creación queda auditada.
+
+### Código
+
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).
 
 ## Integración continua

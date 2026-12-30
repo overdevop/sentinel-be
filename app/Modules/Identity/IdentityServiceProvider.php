@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Identity\Console\CreatePlatformAdministrator;
 use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Contracts\ProjectAccess;
@@ -35,6 +36,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->commands([CreatePlatformAdministrator::class]);
         Bus::pipeThrough([RunInOrganization::class]);
         Event::listen(RouteMatched::class, DenyUndeclaredAccess::class);
 

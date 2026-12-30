@@ -141,7 +141,7 @@ it('exige una organización con formato válido', function (?string $id): void {
     'vacía' => [''],
     'otro formato' => ['1'],
     'comodín' => ['%'],
-    'dos valores' => ['01jexorg000000000000000001, 01jexorg000000000000000002'],
+    'dos valores' => ['01jex0rg000000000000000001, 01jex0rg000000000000000002'],
 ]);
 
 it('responde 401 antes de evaluar la organización', function (): void {
