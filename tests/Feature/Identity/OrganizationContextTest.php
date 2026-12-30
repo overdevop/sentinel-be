@@ -46,6 +46,12 @@ function noteIn(Organization $organization, string $text): OrganizationNote
     return inOrganization($organization, fn () => OrganizationNote::query()->create(['text' => $text]));
 }
 
+/** La misma nota, leída sin la columna de su organización. */
+function withoutOrganization(OrganizationNote $note, Organization $organization): OrganizationNote
+{
+    return inOrganization($organization, fn () => OrganizationNote::query()->select(['id', 'text', 'position'])->findOrFail($note->id));
+}
+
 /** Sesión abierta de un usuario con acceso a las organizaciones A y B. */
 final readonly class MemberOfTwo
 {
@@ -201,8 +207,49 @@ it('impide escribir en otra organización', function (Closure $operation): void 
     'eliminar un registro ajeno' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->delete())],
     'mover un registro propio' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => $note->forceFill(['organization_id' => $b->id])->save())],
     'apropiarse de un registro' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->forceFill(['organization_id' => $b->id])->save())],
+    'guardar sin eventos' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->fill(['text' => 'x'])->saveQuietly())],
+    'eliminar sin eventos' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->deleteQuietly())],
+    'incrementar' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => $note->increment('position'))],
+    'crear en otra sin eventos' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => (new OrganizationNote)->forceFill(['id' => strtolower((string) Str::ulid()), 'text' => 'x', 'organization_id' => $b->id])->saveQuietly())],
+    'guardar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->fill(['text' => 'x'])->save())],
+    'eliminar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->delete())],
+    'incrementar sin haber leído la organización' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->increment('position'))],
+    'asignar la organización que no se leyó' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($b, fn () => withoutOrganization($note, $a)->forceFill(['organization_id' => $b->id])->save())],
     'crear en otra' => [fn (OrganizationNote $note, Organization $a, Organization $b) => inOrganization($a, fn () => (new OrganizationNote)->forceFill(['text' => 'x', 'organization_id' => $b->id])->save())],
 ]);
+
+it('exige haber leído la organización para escribir, también en la propia', function (): void {
+    $a = Organization::factory()->create();
+    $note = withoutOrganization(noteIn($a, 'original'), $a);
+
+    expect(fn () => inOrganization($a, fn () => $note->fill(['text' => 'x'])->save()))->toThrow(CrossOrganizationAccess::class);
+});
+
+it('no escribe en otra organización aunque el modelo indique una falsa', function (): void {
+    [$a, $b] = [Organization::factory()->create(), Organization::factory()->create()];
+    $note = noteIn($a, 'original');
+    $note->setRawAttributes(['organization_id' => $b->id] + $note->getAttributes(), sync: true);
+
+    inOrganization($b, function () use ($note): void {
+        $note->fill(['text' => 'x'])->save();
+        $note->delete();
+    });
+
+    expect(inOrganization($a, fn () => OrganizationNote::query()->pluck('text')->all()))->toBe(['original']);
+});
+
+it('permite escribir en la organización propia', function (): void {
+    $a = Organization::factory()->create();
+    $note = noteIn($a, 'original');
+
+    inOrganization($a, function () use ($note): void {
+        $note->fill(['text' => 'cambiada'])->save();
+        $note->increment('position');
+        expect(OrganizationNote::query()->first()?->only(['text', 'position']))->toBe(['text' => 'cambiada', 'position' => 1]);
+        $note->delete();
+        expect(OrganizationNote::query()->count())->toBe(0);
+    });
+});
 
 it('no permite cambiar la organización durante una solicitud', function (): void {
     $context = app(OrganizationContext::class);

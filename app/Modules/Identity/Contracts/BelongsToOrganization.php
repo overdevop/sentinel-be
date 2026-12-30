@@ -23,14 +23,6 @@ trait BelongsToOrganization
         static::addGlobalScope('organization', function (Builder $query): void {
             $query->where($query->qualifyColumn('organization_id'), app(OrganizationContext::class)->id());
         });
-
-        static::creating(function (self $model): void {
-            $model->organization_id ??= app(OrganizationContext::class)->id();
-        });
-
-        // Un modelo ya cargado se guarda sin aplicar el filtro: se comprueba aquí.
-        static::saving(fn (self $model) => $model->ensureBelongsToCurrentOrganization());
-        static::deleting(fn (self $model) => $model->ensureBelongsToCurrentOrganization());
     }
 
     /** Un modelo en cola se recarga sin el filtro. El job debe recibir su identificador y buscarlo. */
@@ -39,13 +31,41 @@ trait BelongsToOrganization
         throw new LogicException('Envía al job el identificador, no el modelo '.static::class.'.');
     }
 
-    private function ensureBelongsToCurrentOrganization(): void
+    /**
+     * Toda creación pasa por aquí, también sin eventos.
+     *
+     * @param  Builder<static>  $query
+     */
+    protected function performInsert(Builder $query): bool
     {
         $current = app(OrganizationContext::class)->id();
-        $owners = [$this->getAttributes()['organization_id'] ?? $current, $this->getOriginal('organization_id') ?? $current];
+        $this->organization_id ??= $current;
 
-        if ($owners !== [$current, $current]) {
+        if ($this->getAttributes()['organization_id'] !== $current) {
             throw new CrossOrganizationAccess(static::class);
         }
+
+        return parent::performInsert($query);
+    }
+
+    /**
+     * Toda modificación o eliminación de un modelo ya cargado pasa por aquí, y Laravel no aplica en ella el filtro.
+     *
+     * Si no se leyó organization_id se rechaza: no se puede saber de quién es el registro.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    protected function setKeysForSaveQuery($query): Builder
+    {
+        $current = app(OrganizationContext::class)->id();
+
+        if ($this->getRawOriginal('organization_id') !== $current || $this->getAttributes()['organization_id'] !== $current) {
+            throw new CrossOrganizationAccess(static::class);
+        }
+
+        parent::setKeysForSaveQuery($query);
+
+        return $query->where($this->qualifyColumn('organization_id'), $current);
     }
 }
