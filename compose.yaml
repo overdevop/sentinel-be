@@ -4,9 +4,7 @@ x-app: &app
   image: sentinel-api:development
   volumes:
     - .:/app
-  # Oculta .secrets con una carpeta vacía: la aplicación no debe leer la credencial de migraciones.
-  tmpfs: ['/app/.secrets:ro,mode=755']
-  environment:
+  environment: &app-environment
     DB_HOST: db
     DB_PORT: 3306
     REDIS_HOST: redis
@@ -90,22 +88,34 @@ services:
   migrate:
     <<: *app
     profiles: [tools]
-    env_file: .secrets/db.env
-    command: ['sh', '-c', 'php artisan migrate --database=migrations --force --no-interaction && php artisan sentinel:sync-database-privileges']
+    environment:
+      <<: *app-environment
+      DB_MIGRATIONS_USERNAME: sentinel_migrations
+    volumes:
+      - .:/app
+      - migrations-credential:/run/sentinel-migrations:ro
+    command:
+      - sh
+      - -ec
+      - |
+        DB_MIGRATIONS_PASSWORD="$$(cat /run/sentinel-migrations/password)"
+        export DB_MIGRATIONS_PASSWORD
+        php artisan migrate --database=migrations --force --no-interaction
+        php artisan sentinel:sync-database-privileges
     restart: 'no'
 
   db:
     image: mariadb:12.3.4-noble
     entrypoint: ['/start.sh']
-    # Cuenta de migraciones. La crea bin/setup y no está en .env, que la aplicación puede leer.
-    env_file: .secrets/db.env
     environment:
       MARIADB_DATABASE: ${DB_DATABASE:?Ejecuta bin/setup}
       DB_USERNAME: ${DB_USERNAME:?Ejecuta bin/setup}
       DB_PASSWORD: ${DB_PASSWORD:?Ejecuta bin/setup}
+      DB_MIGRATIONS_USERNAME: sentinel_migrations
     volumes:
       - ./docker/db/start.sh:/start.sh:ro
       - db:/var/lib/mysql
+      - migrations-credential:/run/sentinel-migrations
     networks: [internal]
     healthcheck:
       test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
@@ -138,4 +148,6 @@ networks:
 
 volumes:
   db:
+  # Contraseña de la cuenta de migraciones. No la montes en la API, el worker ni el scheduler.
+  migrations-credential:
   redis:
