@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Http\Errors\ApiException;
 use App\Modules\Identity\Actions\ActivateAccount;
 use App\Modules\Identity\Actions\ChangeUserStatus;
 use App\Modules\Identity\Actions\VerifyCredentials;
@@ -26,10 +27,21 @@ final class AccountProbe extends TestCase
 
         match (getenv('PROBE_TASK')) {
             'activate' => $this->report(app(ActivateAccount::class)((string) getenv('PROBE_TOKEN'), (string) getenv('PROBE_PASSWORD')) ? 'activada' : 'rechazada'),
+            'deactivate' => $this->deactivate($id),
             'toggle' => $this->toggle($id),
             'stale' => $this->saveStaleModel($user),
             default => $this->login($user->email),
         };
+    }
+
+    private function deactivate(string $id): void
+    {
+        try {
+            app(ChangeUserStatus::class)($id, Status::Inactive, AuditActor::system());
+            $this->report('desactivada');
+        } catch (ApiException $exception) {
+            $this->report($exception->error->value);
+        }
     }
 
     private function toggle(string $id): void

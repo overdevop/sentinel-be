@@ -263,6 +263,26 @@ it('conserva la sesión si cambia otro dato', function (): void {
     expect($user->refresh()->session_version)->toBe(0);
 });
 
+it('no desactiva al último administrador de plataforma que puede entrar', function (Closure $other, bool $allowed): void {
+    $user = User::factory()->withPassword()->platformAdministrator()->create();
+    $other();
+    $change = fn (): ?User => app(ChangeUserStatus::class)($user->id, Status::Inactive, AuditActor::console());
+
+    if ($allowed) {
+        expect($change()?->status)->toBe(Status::Inactive);
+
+        return;
+    }
+
+    expect($change)->toThrow(fn (ApiException $exception) => expect($exception->error)->toBe(ErrorCode::LastPlatformAdmin));
+    expect($user->refresh()->status)->toBe(Status::Active)->and(DB::table('audit_entries')->count())->toBe(0);
+})->with([
+    'es el único' => [fn () => User::factory()->withPassword()->create(), false],
+    'el otro está desactivado' => [fn () => User::factory()->withPassword()->platformAdministrator()->inactive()->create(), false],
+    'el otro no ha activado su cuenta' => [fn () => User::factory()->platformAdministrator()->create(), false],
+    'el otro puede entrar' => [fn () => User::factory()->withPassword()->platformAdministrator()->create(), true],
+]);
+
 it('audita cada cambio de estado, y ninguno si no cambia', function (): void {
     $user = User::factory()->create();
     $change = app(ChangeUserStatus::class);

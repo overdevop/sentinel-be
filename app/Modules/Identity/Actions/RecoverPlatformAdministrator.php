@@ -24,11 +24,12 @@ final readonly class RecoverPlatformAdministrator
     public function __invoke(string $userId): ?ActivationLink
     {
         return DB::transaction(function () use ($userId): ?ActivationLink {
-            $user = User::query()->lockForUpdate()->find($userId);
-
-            if ($user === null || ! PlatformAdministrator::query()->whereKey($user->id)->lockForUpdate()->exists()) {
+            // Se bloquea en el mismo orden que ChangeUserStatus, para que no se esperen entre sí.
+            if (PlatformAdministrator::query()->lockForUpdate()->find($userId) === null) {
                 return null;
             }
+
+            $user = User::query()->lockForUpdate()->findOrFail($userId);
 
             // Sin contraseña no se puede entrar, y sus sesiones dejan de ser válidas.
             $user->password = null;
