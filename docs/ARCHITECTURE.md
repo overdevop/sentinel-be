@@ -129,7 +129,7 @@ Official documentation (references to verify against implementation):
 3. Initial OPEN PR scan complete; recent closed (proposed 30d) and pipeline/deploy history
    (30d) backfill bounded per repo. Continue in resumable jobs, persist checkpoints only
    after successful upsert. Cursor and completion separated; partial result never marks healthy.
-4. Provisional schedule within an hourly request budget: PR and pipelines 5 min for active
+4. Provisional schedule within an hourly request budget per provider quota identity: PR and pipelines 5 min for active
    repositories, 60 min for the rest; repo catalog 60 min; full reconciliation daily. Other
    resources use the remaining budget. See [ADR 0006](adr/0006-integracion-con-proveedores.md).
 5. OPEN list disappearance triggers confirmed PR detail/reconciliation (can be closed or

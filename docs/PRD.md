@@ -131,7 +131,8 @@ evidencia, datos de origen y freshness, sin secretos ni posibilidad de mutar Bit
 - Lead time solo si commit y despliegue pueden vincularse de forma fiable; no llamar DORA
   completo a aproximaciones. MTTR requiere incidente/recuperación observable.
 - Freshness: edad desde última reconciliación exitosa por recurso, con estado parcial.
-- Metas propuestas: tablero p95 < 2 s con 100 repos/10k PR/180k ejecuciones en ambiente
+- Metas propuestas: tablero p95 < 2 s con 100 repos/10k PR/al menos 200k ejecuciones de
+  pipelines, con sus pasos y despliegues relacionados, en ambiente
   de prueba acordado; PR y pipeline de repositorios activos objetivo 5 min cuando proveedor disponible;
   no prometer SLA sin medir cuotas y capacidad.
 
@@ -157,4 +158,4 @@ Workspace(s) y repos iniciales; deployments nativos vs scripts SSH/rsync/runner 
 ambientes y mapeo branch/step; dominios de health checks; política de datos y logs;
 volumen esperado, red y cuotas; usuarios/roles iniciales; disponibilidad de webhook público.
 Mantener estas decisiones configurables y documentadas, no hardcodear datos de clientes.
-La propuesta y lo que falta confirmar están en el [ADR 0006](adr/0006-integracion-con-proveedores.md).
+Lo decidido y lo que falta confirmar están en el [ADR 0006](adr/0006-integracion-con-proveedores.md).
