@@ -12,6 +12,7 @@ Esta carpeta es la referencia común de [sentinel-be](https://github.com/overdev
 | [fixtures](fixtures/README.md) | Ejemplos ficticios compartidos por backend y frontend |
 | [guides/demo.md](guides/demo.md) | Demo funcional con datos ficticios |
 | [guides/database.md](guides/database.md) | Cuentas y permisos de MariaDB, y actualización de una instalación |
+| [guides/platform-admin-recovery.md](guides/platform-admin-recovery.md) | Recuperación del administrador de plataforma |
 | [reports](reports/sprint-0a.md) | Informe de cierre del Sprint 0A |
 
 Los identificadores como `AUTH-01` o `PR-03`, usados en los issues, se definen en el PRD.

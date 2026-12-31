@@ -112,6 +112,16 @@ docker compose exec -T api php artisan sentinel:create-platform-admin \
 
 La contraseña debe tener entre 15 y 128 caracteres y no figurar entre las más comunes. El comando se niega a ejecutarse si ya existe un administrador de plataforma, y la creación queda auditada.
 
+### Recuperar al administrador de plataforma
+
+Si nadie puede entrar como administrador de plataforma, una persona con acceso al servidor ejecuta:
+
+```bash
+docker compose exec api php artisan sentinel:recover-platform-admin
+```
+
+El comando pide el correo y una confirmación. Invalida la contraseña y las sesiones de esa cuenta, la reactiva si es necesario y muestra un enlace de un solo uso que vence en 15 minutos. Consulta el [procedimiento completo](docs/guides/platform-admin-recovery.md).
+
 ### Código
 
 El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Modules/README.md).

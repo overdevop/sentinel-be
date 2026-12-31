@@ -186,6 +186,10 @@ it('solo registra acciones y entidades de la lista', function (): void {
         ['session.ended', 'user'],
         ['session.login_failed', 'user'],
         ['platform_administrator.created', 'user'],
+        ['platform_administrator.recovered', 'user'],
+        ['user.activation_issued', 'user'],
+        ['user.activated', 'user'],
+        ['user.status_changed', 'user'],
     ])->and(AuditAction::tryFrom('clavesecreta'))->toBeNull();
 });
 
