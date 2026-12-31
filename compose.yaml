@@ -4,8 +4,8 @@ x-app: &app
   image: sentinel-api:development
   volumes:
     - .:/app
-  # Oculta .secrets: la aplicación no debe leer la credencial de migraciones.
-  tmpfs: [/app/.secrets]
+  # Oculta .secrets con una carpeta vacía: la aplicación no debe leer la credencial de migraciones.
+  tmpfs: ['/app/.secrets:ro,mode=755']
   environment:
     DB_HOST: db
     DB_PORT: 3306
