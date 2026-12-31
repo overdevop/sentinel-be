@@ -10,6 +10,8 @@ Esta carpeta es la referencia común de [sentinel-be](https://github.com/overdev
 | [API-CONTRACT.md](API-CONTRACT.md) | Semántica, permisos y rutas de la API |
 | [openapi.yaml](openapi.yaml) | Contrato OpenAPI. Completo para el Sprint 0 |
 | [fixtures](fixtures/README.md) | Ejemplos ficticios compartidos por backend y frontend |
+| [guides](guides/demo.md) | Demo funcional con datos ficticios |
+| [reports](reports/sprint-0a.md) | Informe de cierre del Sprint 0A |
 
 Los identificadores como `AUTH-01` o `PR-03`, usados en los issues, se definen en el PRD.
 
