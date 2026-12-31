@@ -1573,21 +1573,6 @@
               }
             }
           },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "examples": {
-                  "error-validation-failed": {
-                    "$ref": "fixtures/error-validation-failed.json"
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "INTERNAL_ERROR",
             "content": {
@@ -1626,7 +1611,7 @@
           "Plataforma: usuarios"
         ],
         "summary": "Edita, activa o desactiva un usuario",
-        "description": "Permiso: administrador de plataforma. Desactivar retira el acceso a todas las organizaciones en la siguiente solicitud y conserva sus membresías.",
+        "description": "Permiso: administrador de plataforma. Desactivar retira el acceso a todas las organizaciones en la siguiente solicitud y conserva sus membresías. Cambiar el correo invalida el enlace de activación pendiente.",
         "x-permission": "administrador de plataforma",
         "security": [
           {
@@ -1936,21 +1921,6 @@
                 "examples": {
                   "error-csrf-token-mismatch": {
                     "$ref": "fixtures/error-csrf-token-mismatch.json"
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "examples": {
-                  "error-validation-failed": {
-                    "$ref": "fixtures/error-validation-failed.json"
                   }
                 }
               }
@@ -2409,21 +2379,6 @@
                 "examples": {
                   "error-not-found": {
                     "$ref": "fixtures/error-not-found.json"
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "examples": {
-                  "error-validation-failed": {
-                    "$ref": "fixtures/error-validation-failed.json"
                   }
                 }
               }

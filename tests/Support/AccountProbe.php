@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Http\Errors\ApiException;
 use App\Modules\Identity\Actions\ActivateAccount;
 use App\Modules\Identity\Actions\ChangeUserStatus;
+use App\Modules\Identity\Actions\UpdateUser;
 use App\Modules\Identity\Actions\VerifyCredentials;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Models\Status;
@@ -37,7 +38,7 @@ final class AccountProbe extends TestCase
     private function deactivate(string $id): void
     {
         try {
-            app(ChangeUserStatus::class)($id, Status::Inactive, AuditActor::system());
+            app(UpdateUser::class)($id, ['status' => 'inactive'], AuditActor::system());
             $this->report('desactivada');
         } catch (ApiException $exception) {
             $this->report($exception->error->value);
