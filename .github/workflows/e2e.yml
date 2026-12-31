@@ -1,0 +1,19 @@
+name: E2E
+
+# Prueba este repositorio con main de sentinel-fe, que contiene la suite y el workflow.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Ejecuta código de pull requests, que no es confiable: solo lectura y sin secretos. No uses pull_request_target.
+permissions:
+  contents: read
+
+# Sin concurrency: el workflow reutilizado ya la define, y repetir el grupo aquí cancelaría la ejecución.
+jobs:
+  e2e:
+    name: E2E
+    # Usa main a propósito: la suite que se ejecuta también es la de main. No se le pasan secretos.
+    uses: overdevop/sentinel-fe/.github/workflows/e2e.yml@main

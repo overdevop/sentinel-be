@@ -130,6 +130,8 @@ El código se organiza por módulos. Consulta sus reglas en [app/Modules](app/Mo
 
 Cada pull request hacia `main` ejecuta el check **Calidad**: estilo, análisis estático, pruebas con SQLite, pruebas con MariaDB y Redis reales, y validación del contrato. Es obligatorio en la protección de `main`. No se llama a proveedores externos.
 
+El check **E2E** instala este backend con `main` de `sentinel-fe` y recorre la aplicación en un navegador. La suite, las evidencias y cómo ejecutarla en tu equipo están en [sentinel-fe/e2e](https://github.com/overdevop/sentinel-fe/blob/main/e2e/README.md).
+
 ## Repositorios
 
 | Repositorio | Descripción |
