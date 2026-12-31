@@ -126,7 +126,8 @@ it('un alta no reemplaza una recuperación pendiente ni vencida', function (Clos
 it('un alta tampoco la reemplaza si la persona deja de administrar la plataforma', function (): void {
     $user = administrator();
     recoveredToken($user);
-    PlatformAdministrator::query()->whereKey($user->id)->delete();
+    PlatformAdministrator::query()->whereKey($user->id)->update(['user_id' => User::factory()->withPassword()->create()->id]);
+    expect($user->isPlatformAdministrator())->toBeFalse();
 
     expect(fn () => app(IssueActivationLink::class)($user->id, AuditActor::system()))
         ->toThrow(fn (ApiException $exception) => expect($exception->error)->toBe(ErrorCode::UserAlreadyActivated));
