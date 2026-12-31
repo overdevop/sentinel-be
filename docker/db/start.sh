@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Inicia MariaDB y define sus dos cuentas en cada arranque, también si la base ya existía. No toca los datos.
+# Inicia MariaDB y define sus cuentas en cada arranque, también si la base ya existía. No toca los datos.
 #
 # - Migraciones: modifica la estructura y concede permisos, solo en la base de SENTINEL.
 # - Aplicación: no recibe permisos aquí. Los concede sentinel:sync-database-privileges, tabla por tabla.
+# - root: solo desde dentro de este contenedor.
 set -euo pipefail
+
+random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 
 name() {
   if ! [[ "$2" =~ ^[A-Za-z0-9_-]+$ ]]; then
@@ -29,7 +32,22 @@ if [ "$DB_USERNAME" = "$DB_MIGRATIONS_USERNAME" ]; then
   exit 1
 fi
 app_password="$(quoted DB_PASSWORD "${DB_PASSWORD:-}")"
-migrations_password="$(quoted DB_MIGRATIONS_PASSWORD "${DB_MIGRATIONS_PASSWORD:-}")"
+
+# La contraseña de migraciones se genera en cada arranque y solo existe en un volumen que montan la base y el servicio
+# migrate. Nunca pasa por la carpeta del proyecto, que los demás contenedores pueden leer.
+if [ -z "${DB_MIGRATIONS_PASSWORD:-}" ]; then
+  credential=/run/sentinel-migrations
+  if ! mountpoint -q "$credential"; then
+    echo "Falta el volumen $credential." >&2
+    exit 1
+  fi
+  DB_MIGRATIONS_PASSWORD="$(random)"
+  printf '%s' "$DB_MIGRATIONS_PASSWORD" >"$credential/.password"
+  # El servicio migrate la lee con el usuario del equipo. Se reemplaza de una vez, para que no se lea a medias.
+  chmod 444 "$credential/.password"
+  mv -f "$credential/.password" "$credential/password"
+fi
+migrations_password="$(quoted DB_MIGRATIONS_PASSWORD "$DB_MIGRATIONS_PASSWORD")"
 
 app="'$DB_USERNAME'@'%'"
 migrations="'$DB_MIGRATIONS_USERNAME'@'%'"
@@ -40,6 +58,9 @@ accounts=/run/sentinel-accounts.sql
 umask 077
 # El REVOKE retira el acceso completo que tenía la aplicación en instalaciones anteriores. Falla si no hay nada
 # que retirar: por eso se concede antes. Conserva los permisos de cada tabla.
+#
+# Esas instalaciones también tenían una cuenta root accesible por la red, con la contraseña escrita en los registros.
+# Aquí se elimina, y la local deja de tener contraseña: solo la usa root desde dentro de este contenedor.
 cat >"$accounts" <<SQL
 CREATE USER IF NOT EXISTS $migrations;
 ALTER USER $migrations IDENTIFIED BY $migrations_password;
@@ -49,11 +70,13 @@ ALTER USER $app IDENTIFIED BY $app_password;
 GRANT SELECT ON $database TO $app WITH GRANT OPTION;
 REVOKE ALL PRIVILEGES ON $database FROM $app;
 REVOKE GRANT OPTION ON $database FROM $app;
+DROP USER IF EXISTS 'root'@'%';
+ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket;
 SQL
 chown mysql "$accounts"
 
-# Solo se usa al crear la base. No se guarda ni se muestra: nadie necesita la cuenta root.
-MARIADB_ROOT_PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+# La imagen la exige para crear la base. Deja de servir en cuanto MariaDB arranca.
+MARIADB_ROOT_PASSWORD="$(random)"
 export MARIADB_ROOT_PASSWORD MARIADB_ROOT_HOST=localhost
 
 exec env -u DB_PASSWORD -u DB_MIGRATIONS_PASSWORD docker-entrypoint.sh mariadbd --init-file="$accounts" "$@"

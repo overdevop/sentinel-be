@@ -7,9 +7,10 @@ SENTINEL usa dos cuentas, para que una vulnerabilidad en la aplicación no permi
 | Aplicación (`DB_USERNAME`) | API, worker y scheduler | Los declarados para cada tabla en [`config/database.php`](../../config/database.php). En `audit_entries`, solo leer y añadir |
 | Migraciones (`DB_MIGRATIONS_USERNAME`) | Solo el servicio `migrate`, mientras se ejecuta | Todos, limitados a la base de SENTINEL, y concederlos a la aplicación |
 
-- **La aplicación no recibe la credencial de migraciones.** Está en `.secrets/db.env`, que Git ignora y sus contenedores no pueden leer.
+- **La aplicación no recibe la credencial de migraciones.** MariaDB la genera en cada arranque y la guarda en un volumen que solo montan la base y el servicio `migrate`. Nunca está en la carpeta del proyecto, en `.env` ni en los registros.
 - **Los permisos se conceden tabla por tabla,** después de cada migración. Una tabla sin permisos declarados no es accesible y detiene la instalación.
 - **La auditoría tiene dos protecciones:** los permisos y los triggers, que rechazan modificaciones y eliminaciones de cualquier cuenta. La cuenta de migraciones sí podría eliminar los triggers, por lo que su credencial debe quedar restringida a quien despliega.
+- **`root` no es accesible por la red.** Solo sirve desde dentro del contenedor de MariaDB: `docker compose exec db mariadb`.
 
 ## Actualizar una instalación existente
 
@@ -27,7 +28,7 @@ Las instalaciones anteriores usaban una sola cuenta con todos los permisos. La a
    bin/setup
    ```
 
-   Crea la cuenta de migraciones, retira a la aplicación el acceso completo y le concede solo los permisos declarados. La aplicación no está disponible mientras se recrea MariaDB.
+   Puedes hacerlo con los contenedores en marcha: los anteriores nunca pueden leer la credencial de migraciones. El comando recrea MariaDB, retira a la aplicación el acceso completo, le concede solo los permisos declarados y elimina la cuenta `root` que era accesible por la red, cuya contraseña quedaba en los registros. La aplicación no está disponible mientras tanto.
 
 3. Comprueba el resultado:
 
@@ -37,13 +38,15 @@ Las instalaciones anteriores usaban una sola cuenta con todos los permisos. La a
 
    Reinicia los contenedores, sin borrar datos.
 
-Si actualizas el código y ejecutas `docker compose up` sin pasar por `bin/setup`, Docker avisa que falta `.secrets/db.env` y no inicia nada.
+Si actualizas el código y ejecutas `docker compose up` sin pasar por `bin/setup`, la aplicación queda sin acceso a la base hasta que lo ejecutes. Los datos no se pierden.
+
+`tests/upgrade/from-sprint-0a.sh` repite esta actualización con datos ficticios, y se ejecuta en CI cuando cambia el entorno.
 
 Para volver a la versión anterior hay que restaurar también los permisos: con esa versión, la cuenta de la aplicación no puede aplicar migraciones. Conserva el respaldo hasta confirmar que todo funciona.
 
 ## Cambiar una contraseña
 
-Edita `DB_PASSWORD` en `.env` o `DB_MIGRATIONS_PASSWORD` en `.secrets/db.env` y ejecuta `bin/setup`. MariaDB aplica las contraseñas de esos archivos en cada arranque.
+Edita `DB_PASSWORD` en `.env` y ejecuta `bin/setup`: MariaDB la aplica al arrancar. La de migraciones cambia sola cada vez que MariaDB arranca.
 
 ## Otros despliegues
 

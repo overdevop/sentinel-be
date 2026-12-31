@@ -38,7 +38,7 @@ Solo necesitas Docker con Compose.
 bin/setup
 ```
 
-El comando crea `.env` y `.secrets/db.env` con contraseñas aleatorias, construye la imagen, instala las dependencias, ejecuta las migraciones y espera a que los servicios estén saludables. Se puede repetir sin perder datos. La API queda en `http://localhost:8080`; si ese puerto está ocupado, define `APP_PORT` y `APP_URL` en `.env`.
+El comando crea `.env` con una contraseña aleatoria, construye la imagen, instala las dependencias, ejecuta las migraciones y espera a que los servicios estén saludables. Se puede repetir sin perder datos. La API queda en `http://localhost:8080`; si ese puerto está ocupado, define `APP_PORT` y `APP_URL` en `.env`.
 
 | Servicio | Puerto en tu equipo |
 |---|---|

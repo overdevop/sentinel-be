@@ -18,17 +18,6 @@ if [ ! -f .env ]; then
   echo 'Se creó .env con una contraseña aleatoria.'
 fi
 
-# Cuenta de migraciones, fuera de .env para que la aplicación no la reciba.
-if [ ! -f .secrets/db.env ]; then
-  (
-    umask 077
-    mkdir -p .secrets
-    printf 'DB_MIGRATIONS_USERNAME=sentinel_migrations\nDB_MIGRATIONS_PASSWORD=%s\n' \
-      "$(LC_ALL=C od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" >.secrets/db.env
-  )
-  echo 'Se creó .secrets/db.env con la cuenta de migraciones.'
-fi
-
 docker compose build api
 docker compose run --rm --no-deps api composer install --no-interaction --no-progress
 
@@ -36,6 +25,7 @@ if grep -q '^APP_KEY=$' .env; then
   docker compose run --rm --no-deps api php artisan key:generate --no-interaction
 fi
 
+# Recrea MariaDB si cambió: define las cuentas y retira a la aplicación los permisos que no estén declarados.
 docker compose run --rm migrate
 docker compose up --detach --wait
 

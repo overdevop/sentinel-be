@@ -10,7 +10,7 @@ equal() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1: se esperaba '$3' y se
 
 api() { docker compose exec -T api "$@"; }
 # Con la cuenta de migraciones: la de la aplicación no puede crear tablas.
-sql() { docker compose exec -T db sh -c 'MYSQL_PWD="$DB_MIGRATIONS_PASSWORD" exec mariadb -N -u"$DB_MIGRATIONS_USERNAME" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
+sql() { docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/sentinel-migrations/password)" exec mariadb -N -u"$DB_MIGRATIONS_USERNAME" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
 url="http://$(docker compose port proxy 8080)"
 
 equal 'PHP 8.5.14' "$(api php -r 'echo PHP_VERSION;')" 8.5.14
@@ -41,11 +41,15 @@ denied='foreach (["create table intrusa (id int)", "alter table audit_entries ad
   "grant select on audit_entries to current_user()"] as $sql) {
   try { DB::unprepared($sql); echo "se permite: $sql\n"; } catch (Illuminate\Database\QueryException $e) { if ($e->getCode() !== "42000") echo "otro error: $sql\n"; }
 }
-if (getenv("DB_MIGRATIONS_PASSWORD") !== false || config("database.connections.migrations.password") !== "" || glob(base_path(".secrets/*"))) echo "recibe la credencial de migraciones\n";
+if (getenv("DB_MIGRATIONS_PASSWORD") !== false || config("database.connections.migrations.password") !== "" || file_exists("/run/sentinel-migrations")) echo "recibe la credencial de migraciones\n";
 echo "comprobado";'
 for service in api worker scheduler; do
   equal "$service no puede alterar la base ni la auditoría" "$(docker compose exec -T "$service" php artisan tinker --execute "$denied")" comprobado
 done
+
+# Con root desde dentro del contenedor, el único lugar donde sirve.
+accounts="$(docker compose exec -T db mariadb -N -e 'select concat(user, "@", host) from mysql.global_priv where user not in ("mariadb.sys", "healthcheck", "mysql") order by 1' | tr '\n' ' ')"
+equal 'MariaDB no tiene cuentas root remotas ni otras de más' "$accounts" "root@localhost $(docker compose exec -T db sh -c 'echo "$DB_USERNAME@% $DB_MIGRATIONS_USERNAME@%"') "
 
 api php artisan sentinel:check-queue >/dev/null && ok 'el worker procesa un job' || fail 'el worker no procesa un job'
 # Se comprueba en la API: el proxy envía esa ruta al frontend.
@@ -79,6 +83,6 @@ docker compose exec -T redis redis-cli del "$table" >/dev/null
 
 equal 'las migraciones están aplicadas' "$(api php artisan migrate:status --pending --no-ansi | grep -c Pending || true)" 0
 
-before="$(cat .env .secrets/db.env | cksum)"
+before="$(cksum <.env)"
 bin/setup >/dev/null 2>&1
-equal 'repetir bin/setup no cambia .env ni .secrets' "$(cat .env .secrets/db.env | cksum)" "$before"
+equal 'repetir bin/setup no cambia .env' "$(cksum <.env)" "$before"
