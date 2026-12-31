@@ -113,8 +113,12 @@ it('no cambia nada si no se confirma', function (): void {
 it('no se ejecuta sin una persona que confirme', function (): void {
     $user = administrator();
 
-    expect(Artisan::call('sentinel:recover-platform-admin', ['--email' => $user->email, '--no-interaction' => true]))->toBe(1)
-        ->and(Artisan::output())->toContain('terminal interactiva')->not->toContain('#token=');
+    $code = Artisan::call('sentinel:recover-platform-admin', ['--email' => $user->email, '--no-interaction' => true]);
+    $output = Artisan::output();
+
+    expect($code)->toBe(1)
+        ->and($output)->toContain('terminal interactiva')
+        ->and($output)->not->toContain('#token=');
     nothingChanged($user);
 });
 
