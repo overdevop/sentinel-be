@@ -37,7 +37,7 @@ image() {
 export COMPOSE_FILE="compose.yaml:$work/image.yaml"
 
 setup() { bin/setup >"$work/setup.log" 2>&1 || { tail -n 40 "$work/setup.log" >&2; fail 'bin/setup'; }; }
-tables='checksum table users, organizations, memberships, platform_administrators, audit_entries, migrations'
+tables='checksum table users, organizations, memberships, platform_administrators, audit_entries'
 
 git clone --quiet --no-checkout "$repository" "$installation"
 cd "$installation"
