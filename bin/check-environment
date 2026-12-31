@@ -9,7 +9,8 @@ fail() { echo "FALLA $1" >&2; exit 1; }
 equal() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1: se esperaba '$3' y se obtuvo '$2'"; fi; }
 
 api() { docker compose exec -T api "$@"; }
-sql() { docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -N -u"$MARIADB_USER" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
+# Con la cuenta de migraciones: la de la aplicación no puede crear tablas.
+sql() { docker compose exec -T db sh -c 'MYSQL_PWD="$DB_MIGRATIONS_PASSWORD" exec mariadb -N -u"$DB_MIGRATIONS_USERNAME" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
 url="http://$(docker compose port proxy 8080)"
 
 equal 'PHP 8.5.14' "$(api php -r 'echo PHP_VERSION;')" 8.5.14
@@ -31,6 +32,20 @@ for service in api db redis; do
   equal "$service no publica puertos" "$published" ''
 done
 equal 'el proxy solo escucha en este equipo' "$(docker compose port proxy 8080 | cut -d: -f1)" 127.0.0.1
+
+# Se ejecuta con la configuración real de cada servicio. Los triggers también rechazan UPDATE y DELETE, así que se
+# exige el error de permisos (42000), y no solo que la operación falle.
+denied='foreach (["create table intrusa (id int)", "alter table audit_entries add intrusa int", "drop table audit_entries",
+  "truncate table audit_entries", "drop trigger audit_entries_reject_update", "update audit_entries set action = action",
+  "delete from audit_entries", "delete from users", "insert into migrations (migration, batch) values (0, 0)",
+  "grant select on audit_entries to current_user()"] as $sql) {
+  try { DB::unprepared($sql); echo "se permite: $sql\n"; } catch (Illuminate\Database\QueryException $e) { if ($e->getCode() !== "42000") echo "otro error: $sql\n"; }
+}
+if (getenv("DB_MIGRATIONS_PASSWORD") !== false || config("database.connections.migrations.password") !== "" || glob(base_path(".secrets/*"))) echo "recibe la credencial de migraciones\n";
+echo "comprobado";'
+for service in api worker scheduler; do
+  equal "$service no puede alterar la base ni la auditoría" "$(docker compose exec -T "$service" php artisan tinker --execute "$denied")" comprobado
+done
 
 api php artisan sentinel:check-queue >/dev/null && ok 'el worker procesa un job' || fail 'el worker no procesa un job'
 # Se comprueba en la API: el proxy envía esa ruta al frontend.
@@ -64,6 +79,6 @@ docker compose exec -T redis redis-cli del "$table" >/dev/null
 
 equal 'las migraciones están aplicadas' "$(api php artisan migrate:status --pending --no-ansi | grep -c Pending || true)" 0
 
-before="$(cksum <.env)"
+before="$(cat .env .secrets/db.env | cksum)"
 bin/setup >/dev/null 2>&1
-equal 'repetir bin/setup no cambia .env' "$(cksum <.env)" "$before"
+equal 'repetir bin/setup no cambia .env ni .secrets' "$(cat .env .secrets/db.env | cksum)" "$before"

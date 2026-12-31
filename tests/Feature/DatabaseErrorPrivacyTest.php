@@ -7,9 +7,9 @@ use App\Database\SqliteConnection;
 use App\Modules\Identity\Contracts\Access;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\RefreshDatabase;
 
 use function Pest\Laravel\get;
 

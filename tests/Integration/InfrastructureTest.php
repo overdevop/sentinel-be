@@ -10,7 +10,6 @@ use App\Modules\Identity\Contracts\AuditTrail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
@@ -66,9 +66,9 @@ it('usa las versiones acordadas de MariaDB y PhpRedis', function (): void {
 
 it('ejecuta y revierte las migraciones desde cero', function (): void {
     expect(Schema::hasTable('failed_jobs'))->toBeTrue()
-        ->and(Artisan::call('migrate:rollback', ['--force' => true]))->toBe(0)
+        ->and(Artisan::call('migrate:rollback', ['--force' => true, '--database' => 'migrations']))->toBe(0)
         ->and(Schema::hasTable('failed_jobs'))->toBeFalse()
-        ->and(Artisan::call('migrate', ['--force' => true]))->toBe(0)
+        ->and(Artisan::call('migrate', ['--force' => true, '--database' => 'migrations']))->toBe(0)
         ->and(Schema::hasTable('failed_jobs'))->toBeTrue();
 });
 

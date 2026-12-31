@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Models\Organization;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\OrganizationNote;
 use Tests\Support\OrganizationNoteJob;
+use Tests\Support\RefreshDatabase;
 use Tests\Support\UnscopedNoteJob;
 
 uses(RefreshDatabase::class);

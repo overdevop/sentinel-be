@@ -38,7 +38,7 @@ Solo necesitas Docker con Compose.
 bin/setup
 ```
 
-El comando crea `.env` con una contraseña aleatoria, construye la imagen, instala las dependencias, ejecuta las migraciones y espera a que los servicios estén saludables. Se puede repetir sin perder datos. La API queda en `http://localhost:8080`; si ese puerto está ocupado, define `APP_PORT` y `APP_URL` en `.env`.
+El comando crea `.env` y `.secrets/db.env` con contraseñas aleatorias, construye la imagen, instala las dependencias, ejecuta las migraciones y espera a que los servicios estén saludables. Se puede repetir sin perder datos. La API queda en `http://localhost:8080`; si ese puerto está ocupado, define `APP_PORT` y `APP_URL` en `.env`.
 
 | Servicio | Puerto en tu equipo |
 |---|---|
@@ -53,8 +53,11 @@ docker compose stop                    # detener
 docker compose logs -f api             # ver registros
 docker compose exec api composer check # ejecutar las comprobaciones
 docker compose restart worker          # aplicar cambios de código en los jobs
+docker compose run --rm migrate        # aplicar migraciones nuevas y sus permisos
 bin/check-environment                  # comprobar versiones, red, colas y persistencia
 ```
+
+La aplicación usa una cuenta de MariaDB sin permiso para cambiar la estructura ni alterar la auditoría. Las migraciones usan otra. Si tu instalación es anterior a este cambio, ejecuta `bin/setup`: conserva los datos. Consulta la [guía de base de datos](docs/guides/database.md).
 
 Para trabajar con datos ficticios, ejecuta `docker compose exec api php artisan db:seed`. Crea dos organizaciones con todos los roles, una cuenta con acceso a ambas (`ambas@example.com`) y casos inactivos. La contraseña es aleatoria, cambia en cada ejecución y solo se muestra en la terminal. El comando se niega a ejecutarse si `APP_ENV` no es `local` o `testing`. Si una cuenta u organización que no creó él coincide con sus datos, o si una de sus cuentas administra la plataforma, falla sin cambiar nada.
 

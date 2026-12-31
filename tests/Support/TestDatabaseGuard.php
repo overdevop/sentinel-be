@@ -23,6 +23,9 @@ final class TestDatabaseGuard
     /** Nombre de la base y del usuario de pruebas. Nunca coincide con la base de desarrollo. */
     public const string MARIADB_NAME = 'sentinel_testing';
 
+    /** Cuenta que crea las tablas. Las pruebas usan la otra, con los permisos de la aplicación. */
+    public const string MARIADB_MIGRATIONS_NAME = 'sentinel_testing_migrations';
+
     public static function usesMariaDb(): bool
     {
         return getenv('SENTINEL_TEST_DATABASE') === 'mariadb';
@@ -51,11 +54,14 @@ final class TestDatabaseGuard
         $name = is_string($default) ? $default : '';
         $connection = $config->get("database.connections.{$name}");
         $connection = is_array($connection) ? $connection : [];
+        $migrations = $config->get('database.connections.migrations');
+        $migrations = is_array($migrations) ? $migrations : [];
 
         $problem = match (true) {
             $config->get('app.env') !== 'testing' => 'el entorno no es "testing"',
-            array_filter(array_intersect_key($connection, array_flip(['url', 'read', 'write', 'unix_socket']))) !== [] => "la conexión \"{$name}\" define un destino alternativo",
-            $mariaDb => self::mariaDbProblem($name, $connection),
+            self::hasAlternative($connection) => "la conexión \"{$name}\" define un destino alternativo",
+            $mariaDb && self::hasAlternative($migrations) => 'la conexión "migrations" define un destino alternativo',
+            $mariaDb => self::mariaDbProblem($name, $connection, self::MARIADB_NAME) ?? self::mariaDbProblem('migrations', $migrations, self::MARIADB_MIGRATIONS_NAME),
             ($connection['driver'] ?? null) !== 'sqlite' => "la conexión \"{$name}\" no usa SQLite",
             ($connection['database'] ?? null) !== ':memory:' => "la conexión \"{$name}\" no está en memoria",
             default => null,
@@ -67,7 +73,7 @@ final class TestDatabaseGuard
         }
 
         // Cualquier otra conexión deja de existir: usarla por error falla en lugar de conectarse.
-        $config->set('database.connections', [$name => $connection]);
+        $config->set('database.connections', [$name => $connection, ...($mariaDb ? ['migrations' => $migrations] : [])]);
         TestServicesGuard::restrict($config, $mariaDb);
     }
 
@@ -81,14 +87,20 @@ final class TestDatabaseGuard
     }
 
     /** @param  array<mixed>  $connection */
-    private static function mariaDbProblem(string $name, array $connection): ?string
+    private static function hasAlternative(array $connection): bool
+    {
+        return array_filter(array_intersect_key($connection, array_flip(['url', 'read', 'write', 'unix_socket']))) !== [];
+    }
+
+    /** @param  array<mixed>  $connection */
+    private static function mariaDbProblem(string $name, array $connection, string $username): ?string
     {
         return match (true) {
             ($connection['driver'] ?? null) !== 'mariadb' => "la conexión \"{$name}\" no usa MariaDB",
             ($connection['host'] ?? null) !== '127.0.0.1',
             ($connection['port'] ?? null) !== TestServicesGuard::MARIADB_PORT => "la conexión \"{$name}\" no usa el servidor de pruebas",
             ($connection['database'] ?? null) !== self::MARIADB_NAME,
-            ($connection['username'] ?? null) !== self::MARIADB_NAME => "la conexión \"{$name}\" no usa la base de pruebas",
+            ($connection['username'] ?? null) !== $username => "la conexión \"{$name}\" no usa la base de pruebas",
             default => null,
         };
     }

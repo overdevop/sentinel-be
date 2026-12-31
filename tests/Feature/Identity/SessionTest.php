@@ -6,13 +6,13 @@ use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 use function Pest\Laravel\travel;
 

@@ -6,13 +6,13 @@ use App\Jobs\QueueProbe;
 use App\Providers\HorizonServiceProvider;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Console\Scheduling\ScheduleRunCommand;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 use Laravel\Horizon\RedisQueue;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
+use Tests\Support\RefreshDatabase;
 
 use function Pest\Laravel\travel;
 use function Pest\Laravel\travelTo;

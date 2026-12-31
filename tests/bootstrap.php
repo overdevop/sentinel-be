@@ -53,6 +53,8 @@ if (TestDatabaseGuard::usesMariaDb()) {
         'DB_DATABASE' => TestDatabaseGuard::MARIADB_NAME,
         'DB_USERNAME' => TestDatabaseGuard::MARIADB_NAME,
         'DB_PASSWORD' => TestDatabaseGuard::MARIADB_NAME,
+        'DB_MIGRATIONS_USERNAME' => TestDatabaseGuard::MARIADB_MIGRATIONS_NAME,
+        'DB_MIGRATIONS_PASSWORD' => TestDatabaseGuard::MARIADB_MIGRATIONS_NAME,
         'QUEUE_CONNECTION' => 'redis',
         'REDIS_HOST' => '127.0.0.1',
         'REDIS_PORT' => TestServicesGuard::REDIS_PORT,
