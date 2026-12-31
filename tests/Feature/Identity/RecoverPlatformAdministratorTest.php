@@ -114,7 +114,7 @@ it('no se ejecuta sin una persona que confirme', function (): void {
     $user = administrator();
 
     expect(Artisan::call('sentinel:recover-platform-admin', ['--email' => $user->email, '--no-interaction' => true]))->toBe(1)
-        ->and(Artisan::output())->not->toContain('#token=');
+        ->and(Artisan::output())->toContain('terminal interactiva')->not->toContain('#token=');
     nothingChanged($user);
 });
 
@@ -128,6 +128,14 @@ it('solo acepta a un administrador de plataforma existente', function (string $e
     nothingChanged($user);
     expect(PlatformAdministrator::query()->count())->toBe(0)->and(User::query()->count())->toBe(1);
 })->with(['persona@example.com', 'nadie@example.com', '']);
+
+it('la operación comprueba por sí misma que la cuenta administra la plataforma', function (): void {
+    $user = User::factory()->withPassword()->create();
+
+    expect(app(RecoverPlatformAdministrator::class)($user->id))->toBeNull()
+        ->and(app(RecoverPlatformAdministrator::class)((string) Str::ulid()))->toBeNull();
+    nothingChanged($user);
+});
 
 it('deshace todo si no se puede auditar', function (): void {
     $user = administrator(Status::Inactive);

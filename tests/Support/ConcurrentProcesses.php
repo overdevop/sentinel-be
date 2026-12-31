@@ -26,7 +26,10 @@ final class ConcurrentProcesses
         array_walk($running, fn (Process $process) => $process->start());
 
         return implode('', array_map(function (Process $process): string {
-            $process->wait();
+            // Un proceso que falla no demuestra nada sobre los demás.
+            if ($process->wait() !== 0) {
+                throw new \RuntimeException("Un proceso falló:\n".$process->getOutput().$process->getErrorOutput());
+            }
 
             return $process->getOutput();
         }, $running));
