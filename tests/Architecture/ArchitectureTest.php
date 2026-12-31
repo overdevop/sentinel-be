@@ -25,6 +25,25 @@ it('escribe la auditoría en un solo lugar', function (): void {
         ->toBe(['DatabaseAuditTrail.php']);
 });
 
+it('cambia el estado de una cuenta en un solo lugar', function (): void {
+    $files = Finder::create()->files()->name('*.php')->in(dirname(__DIR__, 2).'/app')
+        ->contains('/->status\s*=[^=>]|[\'"]status[\'"]\s*=>\s*Status::(?!class)/');
+
+    // Los modelos solo definen el estado inicial.
+    expect(array_values(array_map(fn (SplFileInfo $file): string => $file->getFilename(), iterator_to_array($files))))
+        ->toEqualCanonicalizing(['ChangeUserStatus.php', 'Membership.php', 'Organization.php', 'User.php']);
+});
+
+it('no ofrece la recuperación fuera de la consola', function (): void {
+    $files = Finder::create()->files()->name('*.php')->in([dirname(__DIR__, 2).'/app', dirname(__DIR__, 2).'/routes'])->contains('RecoverPlatformAdministrator');
+
+    expect(array_values(array_map(fn (SplFileInfo $file): string => $file->getRelativePathname(), iterator_to_array($files))))->toEqualCanonicalizing([
+        'Modules/Identity/Actions/RecoverPlatformAdministrator.php',
+        'Modules/Identity/Console/RecoverPlatformAdministrator.php',
+        'Modules/Identity/IdentityServiceProvider.php',
+    ]);
+});
+
 it('impide que un módulo use clases internas de otro', function (): void {
     expect(ModuleBoundaries::violationsIn(dirname(__DIR__, 2).'/app/Modules'))->toBe([]);
 });

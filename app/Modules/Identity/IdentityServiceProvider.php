@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity;
 
 use App\Modules\Identity\Console\CreatePlatformAdministrator;
+use App\Modules\Identity\Console\RecoverPlatformAdministrator;
 use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Contracts\ProjectAccess;
@@ -36,7 +37,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->commands([CreatePlatformAdministrator::class]);
+        $this->commands([CreatePlatformAdministrator::class, RecoverPlatformAdministrator::class]);
         Bus::pipeThrough([RunInOrganization::class]);
         Event::listen(RouteMatched::class, DenyUndeclaredAccess::class);
 
@@ -45,6 +46,7 @@ final class IdentityServiceProvider extends ServiceProvider
         Auth::provider('active-users', fn (Application $app): EloquentUserProvider => (new EloquentUserProvider($app->make('hash'), User::class))
             ->withQuery(fn (Builder $query) => $query->where('status', Status::Active)->whereNotNull('password')));
 
+        RateLimiter::for('activation', fn (Request $request): Limit => Limit::perMinute(10)->by('ip:'.$request->ip()));
         RateLimiter::for('login', function (Request $request): array {
             $email = $request->input('email');
             $email = is_string($email) ? User::normalizeEmail($email) : '';
