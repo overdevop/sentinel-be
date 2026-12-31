@@ -103,6 +103,41 @@ it('responde igual ante cualquier enlace que no sirve', function (): void {
         ->and(User::query()->whereNotNull('password')->count())->toBe(1);
 });
 
+it('un cambio de la cuenta invalida el enlace, aunque se haga con una consulta masiva y se revierta', function (Closure $change): void {
+    $user = User::factory()->create();
+    $token = tokenOf(issueLink($user));
+
+    $change();
+
+    expect($user->refresh()->status)->toBe(Status::Active)->and($user->password)->toBeNull();
+    activate($token)->assertUnprocessable()->assertJsonPath('error.code', 'ACTIVATION_TOKEN_INVALID');
+    // Un enlace nuevo sí corresponde a la cuenta actual.
+    activate(tokenOf(issueLink($user)))->assertNoContent();
+})->with([
+    'desactivada y reactivada' => [function (): void {
+        User::query()->update(['status' => Status::Inactive]);
+        User::query()->update(['status' => Status::Active]);
+    }],
+    'con la versión manipulada' => [function (): void {
+        User::query()->update(['status' => Status::Inactive, 'session_version' => 0]);
+        User::query()->update(['status' => Status::Active, 'session_version' => 0]);
+    }],
+]);
+
+it('la fecha de activación se registra una vez y no se puede retirar', function (): void {
+    $user = User::factory()->create();
+    User::query()->update(['activated_at' => now()]);
+    expect($user->refresh()->activated_at)->toBeNull();
+
+    activate(tokenOf(issueLink($user)))->assertNoContent();
+    $activatedAt = $user->refresh()->activated_at;
+    expect($activatedAt)->not->toBeNull();
+
+    User::query()->update(['password' => null, 'activated_at' => null]);
+    expect($user->refresh()->activated_at)->toEqual($activatedAt)
+        ->and(fn () => issueLink($user))->toThrow(fn (ApiException $exception) => expect($exception->error)->toBe(ErrorCode::UserAlreadyActivated));
+});
+
 it('vence a las 24 horas', function (int $minutes, bool $valid): void {
     $token = tokenOf(issueLink(User::factory()->create()));
     travel($minutes)->minutes();

@@ -32,6 +32,7 @@
 - Muestra el enlace una sola vez. La base de datos solo guarda su hash.
 - Queda auditado como `platform_administrator.recovered`, con la consola como actor. Si la cuenta estaba desactivada, también como `user.status_changed`. El uso del enlace queda como `user.activated`.
 - Si no se puede auditar, no se aplica ningún cambio.
+- Nadie puede reemplazar este enlace por uno de alta desde la web, tampoco cuando ya venció. Solo sirve repetir el comando.
 
 ## Si algo falla
 
@@ -39,5 +40,6 @@
 |---|---|
 | El enlace venció o se perdió | Ejecuta el comando otra vez. El enlace anterior deja de servir |
 | "Ningún administrador de plataforma tiene ese correo" | Revisa el correo. El comando no convierte a otra cuenta en administrador |
+| El enlace no sirve aunque no venció | La cuenta cambió después de emitirlo, por ejemplo porque se desactivó. Ejecuta el comando otra vez |
 | El enlace abre otra dirección | Corrige `APP_URL` en `.env`, reinicia y ejecuta el comando otra vez |
 | La recuperación no la pidió nadie | Trátala como un incidente: alguien tuvo acceso a la consola |

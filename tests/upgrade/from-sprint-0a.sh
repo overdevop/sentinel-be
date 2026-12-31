@@ -37,7 +37,11 @@ image() {
 export COMPOSE_FILE="compose.yaml:$work/image.yaml"
 
 setup() { bin/setup >"$work/setup.log" 2>&1 || { tail -n 40 "$work/setup.log" >&2; fail 'bin/setup'; }; }
-tables='checksum table users, organizations, memberships, platform_administrators, audit_entries'
+# Compara las columnas anteriores: una migración puede añadir otras sin cambiar los datos.
+tables=(users organizations memberships platform_administrators audit_entries)
+query() { docker compose exec -T db sh -c 'exec mariadb -N "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
+query_before() { docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -N -u"$MARIADB_USER" "$MARIADB_DATABASE" -e "$1"' _ "$1"; }
+data() { for i in "${!tables[@]}"; do echo "${tables[$i]} $("$1" "select ${columns[$i]} from ${tables[$i]} order by 1" | cksum)"; done; }
 
 git clone --quiet --no-checkout "$repository" "$installation"
 cd "$installation"
@@ -47,7 +51,12 @@ setup
 docker compose exec -T api php artisan db:seed >/dev/null
 printf 'frase ficticia de prueba' | docker compose exec -T api php artisan sentinel:create-platform-admin \
   --name=Demo --email=plataforma@example.com --password-file=- --no-interaction >/dev/null
-before="$(docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -N -u"$MARIADB_USER" "$MARIADB_DATABASE" -e "$1"' _ "$tables")"
+columns=()
+for table in "${tables[@]}"; do
+  columns+=("$(query_before "select group_concat(column_name order by ordinal_position) from information_schema.columns where table_schema = database() and table_name = '$table'")")
+done
+before="$(data query_before)"
+[ "$(query_before 'select count(*) > 0 from users')" = 1 ] || fail 'no hay datos que comparar'
 root_password="$(docker compose logs --no-log-prefix db | sed -n 's/.*GENERATED ROOT PASSWORD: //p' | tail -1)"
 volume="$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter label=com.docker.compose.volume=db)"
 
@@ -99,7 +108,8 @@ ok 'la credencial no está en la carpeta del proyecto'
 if docker compose logs 2>&1 | grep -qF "$credential"; then fail 'la credencial aparece en los registros'; fi
 ok 'la credencial no aparece en los registros'
 
-equal 'los datos no cambian' "$(docker compose exec -T db sh -c 'exec mariadb -N "$MARIADB_DATABASE" -e "$1"' _ "$tables")" "$before"
+equal 'los datos no cambian' "$(data query)" "$before"
+equal 'las cuentas con contraseña figuran como activadas' "$(query 'select count(*) from users where (password is null) <> (activated_at is null)')" 0
 equal 'se conserva el mismo volumen' "$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter label=com.docker.compose.volume=db)" "$volume"
 equal 'root ya no existe fuera del contenedor' "$(docker compose exec -T db mariadb -N -e 'select count(*) from mysql.global_priv where user = "root" and host <> "localhost"')" 0
 [[ "$(remote_root)" == *'Access denied'* ]] && ok 'después, root no entra por la red' || fail 'root todavía entra por la red'

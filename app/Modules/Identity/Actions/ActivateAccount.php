@@ -8,7 +8,6 @@ use App\Modules\Identity\Contracts\AuditAction;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditTrail;
-use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -32,7 +31,7 @@ final readonly class ActivateAccount
         return DB::transaction(function () use ($userId, $token, $hash): bool {
             $user = User::query()->lockForUpdate()->findOrFail($userId);
 
-            if ($user->status !== Status::Active || ! $this->tokens->consume($user, $token)) {
+            if (! $this->tokens->consume($user, $token)) {
                 return false;
             }
 

@@ -14,7 +14,10 @@ use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** Emite el enlace de alta de una cuenta. No sirve para restablecer la contraseña de una cuenta ya activada. */
+/**
+ * Emite el enlace de alta de una cuenta que nunca se activó. No restablece contraseñas ni reemplaza una recuperación: esa
+ * solo se hace desde la consola (docs/adr/0004).
+ */
 final readonly class IssueActivationLink
 {
     public const int MINUTES = 24 * 60;
@@ -26,7 +29,8 @@ final readonly class IssueActivationLink
         return DB::transaction(function () use ($userId, $actor): ActivationLink {
             $user = User::query()->lockForUpdate()->find($userId) ?? throw new ApiException(ErrorCode::NotFound);
 
-            if ($user->password !== null) {
+            // Durante una recuperación tampoco hay contraseña: por eso no basta con comprobarla.
+            if ($user->activated_at !== null || $user->isPlatformAdministrator()) {
                 throw new ApiException(ErrorCode::UserAlreadyActivated);
             }
 

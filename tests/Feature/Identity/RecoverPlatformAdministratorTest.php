@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Http\Errors\ApiException;
+use App\Http\Errors\ErrorCode;
+use App\Modules\Identity\Actions\IssueActivationLink;
 use App\Modules\Identity\Actions\RecoverPlatformAdministrator;
+use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Models\PlatformAdministrator;
@@ -100,6 +104,49 @@ it('una segunda recuperación reemplaza el enlace anterior', function (): void {
     [$first, $second] = [recoveredToken($user), recoveredToken($user)];
 
     expect(activateWith($first))->toBe(422)->and(activateWith($second))->toBe(204);
+});
+
+it('un alta no reemplaza una recuperación pendiente ni vencida', function (Closure $prepare, int $minutes, int $result): void {
+    /** @var User $user */
+    $user = $prepare();
+    $token = recoveredToken($user);
+    travel($minutes)->minutes();
+    $state = fn (): array => [DB::table('activation_tokens')->get()->toArray(), DB::table('audit_entries')->count(), $user->refresh()->getAttributes()];
+    $before = $state();
+
+    expect(fn () => app(IssueActivationLink::class)($user->id, AuditActor::system()))
+        ->toThrow(fn (ApiException $exception) => expect($exception->error)->toBe(ErrorCode::UserAlreadyActivated));
+
+    expect($state())->toEqual($before)->and(activateWith($token))->toBe($result);
+})->with([
+    'activado antes' => [fn (): User => administrator()],
+    'nunca activado' => [fn (): User => User::factory()->platformAdministrator()->create()],
+])->with(['pendiente' => [14, 204], 'vencida' => [15, 422]]);
+
+it('un alta tampoco la reemplaza si la persona deja de administrar la plataforma', function (): void {
+    $user = administrator();
+    recoveredToken($user);
+    PlatformAdministrator::query()->whereKey($user->id)->delete();
+
+    expect(fn () => app(IssueActivationLink::class)($user->id, AuditActor::system()))
+        ->toThrow(fn (ApiException $exception) => expect($exception->error)->toBe(ErrorCode::UserAlreadyActivated));
+});
+
+it('la consola puede repetir una recuperación vencida', function (): void {
+    $user = administrator();
+    recoveredToken($user);
+    travel(15)->minutes();
+
+    expect(activateWith(recoveredToken($user)))->toBe(204);
+});
+
+it('desactivar y reactivar con una consulta masiva invalida la recuperación', function (): void {
+    $user = administrator();
+    $token = recoveredToken($user);
+    User::query()->update(['status' => Status::Inactive]);
+    User::query()->update(['status' => Status::Active]);
+
+    expect(activateWith($token))->toBe(422)->and(activateWith(recoveredToken($user)))->toBe(204);
 });
 
 it('no cambia nada si no se confirma', function (): void {
