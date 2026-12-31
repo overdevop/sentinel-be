@@ -61,6 +61,7 @@ umask 077
 #
 # Esas instalaciones también tenían una cuenta root accesible por la red, con la contraseña escrita en los registros.
 # Aquí se elimina, y la local deja de tener contraseña: solo la usa root desde dentro de este contenedor.
+# Se omite en el servidor temporal, sin red, con el que la imagen crea una base nueva: todavía necesita esa cuenta.
 cat >"$accounts" <<SQL
 CREATE USER IF NOT EXISTS $migrations;
 ALTER USER $migrations IDENTIFIED BY $migrations_password;
@@ -71,7 +72,7 @@ GRANT SELECT ON $database TO $app WITH GRANT OPTION;
 REVOKE ALL PRIVILEGES ON $database FROM $app;
 REVOKE GRANT OPTION ON $database FROM $app;
 DROP USER IF EXISTS 'root'@'%';
-ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket;
+EXECUTE IMMEDIATE IF(@@skip_networking, 'DO 0', "ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket");
 SQL
 chown mysql "$accounts"
 
