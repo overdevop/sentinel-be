@@ -7,11 +7,15 @@ services:
     image: mariadb:12.3.4-noble
     ports: ['127.0.0.1:13306:3306']
     tmpfs: [/var/lib/mysql]
+    # Las mismas cuentas que en los demás entornos: las pruebas se ejecutan con la restringida.
+    entrypoint: ['/start.sh']
+    volumes: ['./docker/db/start.sh:/start.sh:ro']
     environment:
-      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
       MARIADB_DATABASE: sentinel_testing
-      MARIADB_USER: sentinel_testing
-      MARIADB_PASSWORD: sentinel_testing
+      DB_USERNAME: sentinel_testing
+      DB_PASSWORD: sentinel_testing
+      DB_MIGRATIONS_USERNAME: sentinel_testing_migrations
+      DB_MIGRATIONS_PASSWORD: sentinel_testing_migrations
     healthcheck:
       test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       interval: 2s

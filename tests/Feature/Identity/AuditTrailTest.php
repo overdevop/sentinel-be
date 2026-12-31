@@ -15,12 +15,12 @@ use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\travelTo;

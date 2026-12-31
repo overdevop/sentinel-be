@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Modules\Identity\Models\PlatformAdministrator;
 use App\Modules\Identity\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

@@ -34,6 +34,10 @@ it('impide omitir el filtro por organización', function (): void {
     expect(ScopeBypass::in(dirname(__DIR__, 2).'/app'))->toBe([
         // Solo ejecuta "select 1".
         'Console/Commands/CheckDependencies.php usa DB::select',
+        // Ajusta los permisos de la cuenta de la aplicación. No lee datos (DatabasePrivilegesTest).
+        'Console/Commands/SyncDatabasePrivileges.php usa DB::connection',
+        'Console/Commands/SyncDatabasePrivileges.php usa DB::build',
+        'Console/Commands/SyncDatabasePrivileges.php usa DB::getDefaultConnection',
         // La propia protección.
         'Modules/Identity/Contracts/BelongsToOrganization.php usa getConnection',
         'Modules/Identity/Contracts/OrganizationBuilder.php usa fromQuery',

@@ -5,13 +5,13 @@ declare(strict_types=1);
 use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Contracts\AccessPolicy;
 use App\Modules\Identity\Contracts\Permission;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\IsolationProbe;
 use Tests\Support\OrganizationNote;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

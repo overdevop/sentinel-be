@@ -51,6 +51,10 @@ El SQL directo (`DB::table()`, `DB::select()`, `whereRaw()`), los `join` desde u
 
 `Membership` no usa el filtro porque sirve para decidir el acceso. Consúltala siempre por usuario o por organización.
 
+## Tablas nuevas
+
+Declara en `config/database.php` (`privileges`) qué puede hacer la aplicación en cada tabla. Concede solo lo que usa: si nada se elimina, no incluyas `DELETE`. Sin esa declaración, las pruebas y la instalación fallan. Las cuentas se explican en la [guía de base de datos](../../docs/guides/database.md).
+
 ## Reglas
 
 - Un módulo solo puede usar de otro lo que esté en su carpeta `Contracts`.

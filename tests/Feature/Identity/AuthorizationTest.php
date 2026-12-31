@@ -15,11 +15,11 @@ use App\Modules\Identity\Models\Membership;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

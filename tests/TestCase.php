@@ -21,6 +21,8 @@ abstract class TestCase extends BaseTestCase
         // Tabla ficticia para probar el aislamiento antes de que existan recursos reales.
         $app->afterResolving('migrator', fn (Migrator $migrator) => $migrator->path(__DIR__.'/Support/migrations'));
 
+        $app->make('config')->set('database.privileges.organization_notes', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
+
         return $app;
     }
 }

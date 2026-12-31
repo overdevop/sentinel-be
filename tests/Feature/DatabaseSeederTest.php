@@ -8,10 +8,10 @@ use App\Modules\Identity\Models\PlatformAdministrator;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

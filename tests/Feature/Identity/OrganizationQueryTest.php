@@ -11,10 +11,10 @@ use App\Modules\Identity\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\OrganizationNote;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

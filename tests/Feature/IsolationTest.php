@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Identity\Contracts\Access;
 use App\Modules\Identity\Contracts\Permission;
 use App\Modules\Identity\Http\DenyUndeclaredAccess;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

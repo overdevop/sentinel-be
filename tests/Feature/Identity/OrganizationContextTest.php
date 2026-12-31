@@ -15,12 +15,12 @@ use Database\Factories\Identity\UserFactory;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\Browser;
 use Tests\Support\OrganizationNote;
 use Tests\Support\OrganizationNoteJob;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 

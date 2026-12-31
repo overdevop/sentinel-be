@@ -16,6 +16,15 @@ function integrationConfig(): Repository
 {
     $redis = ['host' => '127.0.0.1', 'username' => null, 'password' => 'sentinel_testing', 'port' => '16379'];
 
+    $mariaDb = [
+        'driver' => 'mariadb',
+        'host' => '127.0.0.1',
+        'port' => '13306',
+        'database' => 'sentinel_testing',
+        'username' => 'sentinel_testing',
+        'unix_socket' => '',
+    ];
+
     return new Repository([
         'app' => ['env' => 'testing'],
         'cache' => [
@@ -28,14 +37,7 @@ function integrationConfig(): Repository
         ],
         'database' => [
             'default' => 'mariadb',
-            'connections' => ['mariadb' => [
-                'driver' => 'mariadb',
-                'host' => '127.0.0.1',
-                'port' => '13306',
-                'database' => 'sentinel_testing',
-                'username' => 'sentinel_testing',
-                'unix_socket' => '',
-            ]],
+            'connections' => ['mariadb' => $mariaDb, 'migrations' => [...$mariaDb, 'username' => 'sentinel_testing_migrations']],
             'redis' => [
                 'client' => 'phpredis',
                 'options' => ['cluster' => 'redis', 'prefix' => 'sentinel-testing-0a1b2c3d-', 'persistent' => false],
@@ -97,6 +99,10 @@ it('rechaza cualquier servicio que no sea de prueba', function (array $changes, 
     'usuario de MariaDB' => [['database.connections.mariadb.username' => 'root'], 'no usa la base de pruebas'],
     'servidor de MariaDB' => [['database.connections.mariadb.host' => 'db.example.com'], 'no usa el servidor de pruebas'],
     'socket de MariaDB' => [['database.connections.mariadb.unix_socket' => '/tmp/otro.sock'], 'destino alternativo'],
+    'base de las migraciones' => [['database.connections.migrations.database' => 'sentinel'], 'no usa la base de pruebas'],
+    'usuario de las migraciones' => [['database.connections.migrations.username' => 'root'], 'no usa la base de pruebas'],
+    'servidor de las migraciones' => [['database.connections.migrations.host' => 'db.example.com'], 'no usa el servidor de pruebas'],
+    'URL de las migraciones' => [['database.connections.migrations.url' => 'mariadb://ejemplo'], 'destino alternativo'],
     'motor de base de datos' => [['database.connections.mariadb.driver' => 'sqlite'], 'no usa MariaDB'],
     'entorno' => [['app.env' => 'production'], 'el entorno no es "testing"'],
     'puerto de MariaDB' => [['database.connections.mariadb.port' => '3306'], 'no usa el servidor de pruebas'],

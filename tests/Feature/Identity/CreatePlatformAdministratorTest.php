@@ -8,12 +8,12 @@ use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Models\PlatformAdministrator;
 use App\Modules\Identity\Models\Status;
 use App\Modules\Identity\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\PendingCommand;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 use function Pest\Laravel\artisan;
 

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Browser;
+use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
