@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Actions\IssueActivationLink;
+use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Models\User;
 use Database\Factories\Identity\UserFactory;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Browser;
@@ -93,6 +96,26 @@ it('responde en cada ruta con los estados y códigos del contrato', function (st
         $anonymous->get('/sanctum/csrf-cookie');
 
         return [$browser->post('/auth/logout', headers: ['X-XSRF-TOKEN' => '']), $browser->post('/auth/logout'), $anonymous->post('/auth/logout')];
+    }],
+    'activación' => ['post', '/auth/activate', function (): array {
+        $browser = new Browser;
+        $browser->get('/sanctum/csrf-cookie');
+        $link = app(IssueActivationLink::class)(User::factory()->create()->id, AuditActor::console());
+        $data = ['token' => Str::after($link->url, '#token='), 'password' => UserFactory::PASSWORD];
+        $limited = new Browser;
+        $limited->get('/sanctum/csrf-cookie');
+
+        foreach (range(1, 10) as $_) {
+            $limited->post('/auth/activate');
+        }
+
+        return [
+            (new Browser)->post('/auth/activate', $data),
+            $browser->post('/auth/activate', $data),
+            $browser->post('/auth/activate', $data),
+            $browser->post('/auth/activate'),
+            $limited->post('/auth/activate'),
+        ];
     }],
     'usuario actual' => ['get', '/me', function (): array {
         $browser = new Browser;

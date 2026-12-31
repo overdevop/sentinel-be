@@ -55,6 +55,8 @@ return [
      * declarados, sentinel:sync-database-privileges falla y la aplicación no accede a ella.
      */
     'privileges' => [
+        // Un enlace usado o revocado se elimina. Su historia queda en la auditoría.
+        'activation_tokens' => ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
         // Solo se añaden registros: ninguno se modifica ni se elimina.
         'audit_entries' => ['SELECT', 'INSERT'],
         'failed_jobs' => ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],

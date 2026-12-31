@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\Identity\UserFactory;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
@@ -22,8 +23,9 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string $email
  * @property Status $status
- * @property string|null $password Hash. Es null hasta que se activa la cuenta.
- * @property int $session_version Una sesión solo es válida si se inició con la versión actual.
+ * @property string|null $password Hash. Es null hasta que se activa la cuenta, y durante una recuperación.
+ * @property CarbonImmutable|null $activated_at Primera activación. La asigna la base de datos y ya no cambia.
+ * @property int $session_version Una sesión solo es válida si se inició con la versión actual. La base de datos la aumenta al cambiar el estado o la contraseña.
  */
 #[UseFactory(UserFactory::class)]
 final class User extends Model implements AuthenticatableContract
@@ -36,16 +38,6 @@ final class User extends Model implements AuthenticatableContract
     protected $fillable = ['name', 'email'];
 
     protected $hidden = ['password', 'session_version'];
-
-    protected static function booted(): void
-    {
-        // Sin esto, una sesión anterior volvería a funcionar al reactivar la cuenta.
-        self::updating(function (self $user): void {
-            if ($user->isDirty('status') && $user->status === Status::Inactive) {
-                $user->session_version++;
-            }
-        });
-    }
 
     /** Sin columna: no existe la opción "recordarme" (docs/adr/0002). */
     public function getRememberTokenName(): string
@@ -72,7 +64,7 @@ final class User extends Model implements AuthenticatableContract
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['status' => Status::class, 'password' => 'hashed', 'session_version' => 'integer'];
+        return ['status' => Status::class, 'password' => 'hashed', 'session_version' => 'integer', 'activated_at' => 'immutable_datetime'];
     }
 
     /**
