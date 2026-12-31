@@ -6,23 +6,18 @@ use App\Modules\Identity\Contracts\AuditAction;
 use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditEvent;
 use App\Modules\Identity\Contracts\AuditTrail;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-/**
- * Código SQLSTATE del error, o null si la operación se permite.
- *
- * @param  literal-string  $sql
- */
+/** Código SQLSTATE del error, o null si la operación se permite. */
 function sqlStateOf(string $sql, ?string $connection = null): ?string
 {
     try {
-        DB::connection($connection)->unprepared($sql);
-    } catch (QueryException $exception) {
+        DB::connection($connection)->getPdo()->exec($sql);
+    } catch (PDOException $exception) {
         return (string) $exception->getCode();
     }
 
