@@ -28,7 +28,7 @@ Las instalaciones anteriores usaban una sola cuenta con todos los permisos. La a
    bin/setup
    ```
 
-   Puedes hacerlo con los contenedores en marcha: los anteriores nunca pueden leer la credencial de migraciones. El comando recrea MariaDB, retira a la aplicación el acceso completo, le concede solo los permisos declarados y elimina la cuenta `root` que era accesible por la red, cuya contraseña quedaba en los registros. La aplicación no está disponible mientras tanto.
+   Puedes hacerlo con los contenedores en marcha: los anteriores nunca pueden leer la credencial de migraciones. El comando detiene la API, el worker y el scheduler, recrea MariaDB, retira a la aplicación el acceso completo, le concede solo los permisos declarados y elimina la cuenta `root` que era accesible por la red, cuya contraseña quedaba en los registros. La aplicación no está disponible mientras tanto.
 
 3. Comprueba el resultado:
 

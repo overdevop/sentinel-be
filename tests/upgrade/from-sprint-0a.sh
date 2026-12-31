@@ -59,10 +59,8 @@ remote_root() {
 equal 'antes, root entra por la red con la contraseña de los registros' "$(remote_root)" 1
 
 # Cada contenedor anterior guarda todo archivo nuevo y toda variable que pueda leer mientras exista.
-containers=()
 for service in "${services[@]}"; do
   container="$(docker compose ps -q "$service")"
-  containers+=("$container")
   docker exec "$container" sh -c 'touch /tmp/marca; sleep 1; echo listo
     while :; do
       touch /tmp/siguiente
@@ -80,13 +78,10 @@ git checkout --quiet "$target"
 # Control: la observación detecta un archivo escrito durante la actualización.
 printf 'centinela-de-control' >.control
 image "${services[@]}" migrate
+upgraded_at="$(date -u +%Y-%m-%dT%H:%M:%S)"
 setup
 rm .control
 ok 'la instalación se actualiza con los contenedores anteriores en marcha'
-
-for container in "${containers[@]}"; do
-  if docker inspect "$container" >/dev/null 2>&1; then fail 'un contenedor anterior sigue existiendo'; fi
-done
 
 credential="$(docker compose exec -T db sh -c 'cat /run/sentinel-migrations/password 2>/dev/null || printf %s "$DB_MIGRATIONS_PASSWORD"')"
 [ "${#credential}" -ge 32 ] || fail 'no se pudo obtener la credencial de migraciones'
@@ -94,6 +89,10 @@ for service in "${services[@]}"; do
   grep -aq centinela-de-control "$work/$service.leido" || fail "la observación de $service no funcionó"
   if grep -aqF "$credential" "$work/$service.leido"; then fail "el $service anterior pudo leer la credencial de migraciones"; fi
   ok "el $service anterior nunca pudo leer la credencial de migraciones"
+  started="$(docker inspect --format '{{.State.StartedAt}}' "$(docker compose ps -q "$service")")"
+  [[ "$started" > "$upgraded_at" ]] || fail "$service sigue ejecutando el código anterior"
+  readable="$(docker compose exec -T "$service" sh -c 'grep -rlsF "$1" /app /run /tmp /proc/self/environ /proc/1/environ --exclude-dir=vendor --exclude-dir=.git | head -1' _ "$credential")"
+  equal "el $service actualizado se reinició y tampoco puede leerla" "$readable" ''
 done
 if grep -rqF "$credential" . --exclude-dir=vendor; then fail 'la credencial está en la carpeta del proyecto'; fi
 ok 'la credencial no está en la carpeta del proyecto'

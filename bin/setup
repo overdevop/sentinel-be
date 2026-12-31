@@ -25,6 +25,9 @@ if grep -q '^APP_KEY=$' .env; then
   docker compose run --rm --no-deps api php artisan key:generate --no-interaction
 fi
 
+# En una actualización, el código anterior no debe seguir en ejecución. El worker termina antes el job en curso.
+docker compose stop api worker scheduler
+
 # Recrea MariaDB si cambió: define las cuentas y retira a la aplicación los permisos que no estén declarados.
 docker compose run --rm migrate
 docker compose up --detach --wait
