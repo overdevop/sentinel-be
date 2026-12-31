@@ -66,7 +66,7 @@ compuestas tenant/id cuando proceda. No persistir tokens en payloads ni logs.
 | pipelines | org, repo, external_uuid, build_number, ref, commit_sha, state, trigger, started_at, completed_at, duration_seconds, url; unique(repo,external_uuid) |
 | pipeline_steps | org, pipeline, external_uuid, name, state, start/end; unique(pipeline,external_uuid) |
 | environments | org, project, name, category, sort_order; unique(project,name) |
-| environment_bindings | org, environment, repo, provider_env_uuid nullable, mapping_version, explicit branch+step mapping nullable, enabled; exact mapping only |
+| environment_bindings | org, environment, repo, provider_env_uuid nullable, mapping_version, explicit step mapping nullable, enabled; exact mapping only, never inferred from a branch name |
 | deployments | org, repo, environment_binding, external_id or deterministic event_id, pipeline_id nullable, commit_sha, state, evidence_type, evidence_ref, started/finished_at; unique(repo,evidence_type,external_id) |
 | health_targets / health_results | org, binding, allowlisted URL reference, interval, state, latency, version_if_reported, checked_at |
 | events | org, repo optional, event_key, event_type, entity_kind/id, actor_ref, occurred_at, received_at, evidence_ref; unique(org,event_key) |
@@ -79,8 +79,8 @@ Index org + repo + lifecycle/created_at for PR, org + state + finished_at for pi
 binding + finished_at for deployments, org + occurred_at for events. Use EXPLAIN with
 fixtures. Soft archive/inaccessible separate from deletion. Preserve history and no hard
 delete on transient API omissions. Retention configurable: proposed 90 days detailed
-comment/activity/health data, 365 days normalized runs/events, audit per policy;
-avoid persistence of raw logs/diff; confirm before production. PR descriptions/comments
+comment/activity/health data, 365 days normalized runs and audit. Raw logs, diffs and source
+code are never stored. The app cannot delete audit entries: see [ADR 0006](adr/0006-integracion-con-proveedores.md). PR descriptions/comments
 are untrusted content and confidential; access checks, escaping, size bounds.
 
 ## 4. Bitbucket Cloud read-only integration
@@ -129,8 +129,9 @@ Official documentation (references to verify against implementation):
 3. Initial OPEN PR scan complete; recent closed (proposed 30d) and pipeline/deploy history
    (30d) backfill bounded per repo. Continue in resumable jobs, persist checkpoints only
    after successful upsert. Cursor and completion separated; partial result never marks healthy.
-4. Provisional schedule: running pipeline + open PR 5 min; deployments 5 min; repo catalog
-   60 min; branches/commits 15 min; full reconciliation daily; adaptive based on quota.
+4. Provisional schedule within an hourly request budget per provider quota identity: PR and pipelines 5 min for active
+   repositories, 60 min for the rest; repo catalog 60 min; full reconciliation daily. Other
+   resources use the remaining budget. See [ADR 0006](adr/0006-integracion-con-proveedores.md).
 5. OPEN list disappearance triggers confirmed PR detail/reconciliation (can be closed or
    inaccessible). No deletion or automatic MERGED based on disappearance.
 6. Webhook optional: manual admin configuration, per-integration secret, raw-body
