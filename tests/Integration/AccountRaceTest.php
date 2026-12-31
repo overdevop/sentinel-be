@@ -80,7 +80,7 @@ it('un cambio a partir de una lectura antigua nunca repite una versión', functi
 it('conserva un administrador de plataforma aunque se desactive a todos a la vez', function (): void {
     $users = User::factory()->count(4)->withPassword()->platformAdministrator()->create();
 
-    $output = ConcurrentProcesses::run('AccountProbe', $users->map(fn (User $user): array => ['PROBE_TASK' => 'deactivate', 'PROBE_USER' => $user->id])->values()->all());
+    $output = ConcurrentProcesses::run('AccountProbe', array_values(array_map(fn (User $user): array => ['PROBE_TASK' => 'deactivate', 'PROBE_USER' => $user->id], $users->all())));
 
     expect([substr_count($output, '[desactivada]'), substr_count($output, '[LAST_PLATFORM_ADMIN]')])->toBe([3, 1], $output)
         ->and(User::query()->where('status', Status::Active)->count())->toBe(1);
