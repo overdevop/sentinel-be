@@ -65,6 +65,32 @@ function observedResponse(TestResponse $response): string
     return "{$status} {$code}";
 }
 
+/** Sesión de un administrador de plataforma. */
+function platformBrowser(): Browser
+{
+    $browser = new Browser;
+    $browser->login(User::factory()->withPassword()->platformAdministrator()->create()->email, UserFactory::PASSWORD);
+
+    return $browser;
+}
+
+/** Sesión sin permisos de plataforma. */
+function memberBrowser(): Browser
+{
+    $browser = new Browser;
+    $browser->login('persona@example.com', UserFactory::PASSWORD);
+
+    return $browser;
+}
+
+function anonymousBrowser(): Browser
+{
+    $browser = new Browser;
+    $browser->get('/sanctum/csrf-cookie');
+
+    return $browser;
+}
+
 it('responde en cada ruta con los estados y códigos del contrato', function (string $method, string $path, Closure $requests): void {
     User::factory()->withPassword()->create(['email' => 'persona@example.com']);
 
@@ -122,6 +148,58 @@ it('responde en cada ruta con los estados y códigos del contrato', function (st
         $browser->login('persona@example.com', UserFactory::PASSWORD);
 
         return [$browser->get('/api/v1/me'), (new Browser)->get('/api/v1/me')];
+    }],
+    'lista de usuarios' => ['get', '/platform/users', fn (): array => [
+        platformBrowser()->get('/api/v1/platform/users'),
+        platformBrowser()->get('/api/v1/platform/users?limit=0'),
+        memberBrowser()->get('/api/v1/platform/users'),
+        anonymousBrowser()->get('/api/v1/platform/users'),
+    ]],
+    'alta de un usuario' => ['post', '/platform/users', function (): array {
+        $data = ['name' => 'Persona Demo', 'email' => 'nueva@example.com'];
+
+        return [
+            platformBrowser()->post('/api/v1/platform/users', $data),
+            platformBrowser()->post('/api/v1/platform/users', $data),
+            platformBrowser()->post('/api/v1/platform/users', $data, ['X-XSRF-TOKEN' => '']),
+            memberBrowser()->post('/api/v1/platform/users', $data),
+            anonymousBrowser()->post('/api/v1/platform/users', $data),
+        ];
+    }],
+    'consulta de un usuario' => ['get', '/platform/users/{userId}', function (): array {
+        $uri = '/api/v1/platform/users/'.User::factory()->create()->id;
+
+        return [platformBrowser()->get($uri), platformBrowser()->get($uri.'x'), memberBrowser()->get($uri), anonymousBrowser()->get($uri)];
+    }],
+    'edición de un usuario' => ['patch', '/platform/users/{userId}', function (): array {
+        $uri = '/api/v1/platform/users/'.User::factory()->create()->id;
+        $data = ['name' => 'Otro nombre'];
+        $admin = platformBrowser();
+        $only = User::query()->has('platformAdministrator')->sole()->id;
+
+        return [
+            $admin->request('PATCH', $uri, $data),
+            $admin->request('PATCH', $uri),
+            $admin->request('PATCH', $uri.'x', $data),
+            $admin->request('PATCH', $uri, $data, ['X-XSRF-TOKEN' => '']),
+            $admin->request('PATCH', "/api/v1/platform/users/{$only}", ['status' => 'inactive']),
+            memberBrowser()->request('PATCH', $uri, $data),
+            anonymousBrowser()->request('PATCH', $uri, $data),
+        ];
+    }],
+    'enlace de activación' => ['post', '/platform/users/{userId}/activation-link', function (): array {
+        $uri = fn (string $id): string => "/api/v1/platform/users/{$id}/activation-link";
+        $id = User::factory()->create()->id;
+
+        return [
+            platformBrowser()->post($uri($id)),
+            platformBrowser()->post($uri('inexistente')),
+            platformBrowser()->post($uri(User::factory()->withPassword()->create()->id)),
+            platformBrowser()->post($uri(User::factory()->inactive()->create()->id)),
+            platformBrowser()->post($uri($id), headers: ['X-XSRF-TOKEN' => '']),
+            memberBrowser()->post($uri($id)),
+            anonymousBrowser()->post($uri($id)),
+        ];
     }],
 ]);
 

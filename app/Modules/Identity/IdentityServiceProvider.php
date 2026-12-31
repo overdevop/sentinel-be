@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Http\Errors\ApiException;
+use App\Http\Errors\ErrorCode;
 use App\Modules\Identity\Console\CreatePlatformAdministrator;
 use App\Modules\Identity\Console\RecoverPlatformAdministrator;
+use App\Modules\Identity\Contracts\AuditActor;
 use App\Modules\Identity\Contracts\AuditTrail;
 use App\Modules\Identity\Contracts\OrganizationContext;
 use App\Modules\Identity\Contracts\ProjectAccess;
@@ -32,6 +35,12 @@ final class IdentityServiceProvider extends ServiceProvider
         // Una instancia por solicitud o job: Laravel la descarta entre uno y otro.
         $this->app->scoped(OrganizationContext::class);
         $this->app->scoped(CurrentMembership::class);
+        // En una ruta con sesión, quien hace la solicitud. Los comandos y los jobs indican su actor de forma explícita.
+        $this->app->bind(AuditActor::class, function (): AuditActor {
+            $user = Auth::user();
+
+            return $user instanceof User ? AuditActor::user($user->id) : throw new ApiException(ErrorCode::Unauthenticated);
+        });
         $this->app->bind(ProjectAccess::class, NoProjectAccess::class);
     }
 

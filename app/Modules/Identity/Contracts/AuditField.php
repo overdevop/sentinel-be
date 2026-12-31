@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
  */
 enum AuditField: string
 {
+    case Field = 'field';
     case Permission = 'permission';
     case PreviousRole = 'previousRole';
     case ProjectId = 'projectId';
@@ -29,6 +30,8 @@ enum AuditField: string
             self::ProjectId, self::UserId => Str::isUlid($value),
             self::Status => Status::tryFrom($value) !== null,
             self::PreviousRole, self::Role => Role::tryFrom($value) !== null,
+            // Datos de una cuenta que se pueden editar.
+            self::Field => in_array($value, ['name', 'email'], true),
             // Permisos que se conceden por proyecto, del ADR 0005. Los demás dependen del rol.
             self::Permission => SensitivePermission::tryFrom($value) !== null,
         };

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -25,6 +26,8 @@ use Illuminate\Support\Str;
  * @property Status $status
  * @property string|null $password Hash. Es null hasta que se activa la cuenta, y durante una recuperación.
  * @property CarbonImmutable|null $activated_at Primera activación. La asigna la base de datos y ya no cambia.
+ * @property CarbonImmutable $created_at
+ * @property-read PlatformAdministrator|null $platformAdministrator
  * @property int $session_version Una sesión solo es válida si se inició con la versión actual. La base de datos la aumenta al cambiar el estado o la contraseña.
  */
 #[UseFactory(UserFactory::class)]
@@ -54,6 +57,12 @@ final class User extends Model implements AuthenticatableContract
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class);
+    }
+
+    /** @return HasOne<PlatformAdministrator, $this> */
+    public function platformAdministrator(): HasOne
+    {
+        return $this->hasOne(PlatformAdministrator::class);
     }
 
     public function isPlatformAdministrator(): bool

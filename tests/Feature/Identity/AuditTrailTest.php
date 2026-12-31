@@ -187,6 +187,8 @@ it('solo registra acciones y entidades de la lista', function (): void {
         ['session.login_failed', 'user'],
         ['platform_administrator.created', 'user'],
         ['platform_administrator.recovered', 'user'],
+        ['user.created', 'user'],
+        ['user.updated', 'user'],
         ['user.activation_issued', 'user'],
         ['user.activated', 'user'],
         ['user.status_changed', 'user'],
